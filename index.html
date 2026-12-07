@@ -137,8 +137,153 @@
       padding: 2px 0;
       gap: 10px;
     }
+    .btn-profil {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 7px 10px;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      width: 100%;
+      cursor: pointer;
+    }
+    .btn-profil:hover {
+      background: #1d4ed8;
+    }
 
-    /* Adaptation spécifique MOBILE uniquement (sans impact sur PC) */
+    /* Panneau Profil de la liaison (style carte-fh.fr) */
+    .profile-panel {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      z-index: 1001;
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+      padding: 14px 16px;
+      width: 390px;
+      max-width: calc(100vw - 28px);
+      color: #1e293b;
+      display: none;
+    }
+    .profile-panel.visible {
+      display: block;
+    }
+    .profile-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .profile-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .profile-chevron {
+      font-size: 13px;
+      color: #64748b;
+      transition: transform 0.2s;
+    }
+    .profile-panel.collapsed .profile-chevron {
+      transform: rotate(-90deg);
+    }
+    .profile-panel.collapsed .profile-body {
+      display: none;
+    }
+    .profile-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 0;
+    }
+    .profile-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .profile-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      color: #ffffff;
+      background: #64748b;
+    }
+    .profile-badge.degage {
+      background: #2e7d32;
+    }
+    .profile-badge.obstrue {
+      background: #dc2626;
+    }
+    .profile-close {
+      background: transparent;
+      border: none;
+      font-size: 18px;
+      line-height: 1;
+      color: #475569;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+    .profile-close:hover {
+      background: #f1f5f9;
+    }
+    .profile-chart-box {
+      width: 100%;
+      height: 145px;
+      margin: 4px 0 10px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .profile-chart-box svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .profile-card {
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 8px 11px;
+    }
+    .profile-card-label {
+      font-size: 11px;
+      color: #64748b;
+      margin-bottom: 2px;
+    }
+    .profile-card-val {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .profile-card-val span {
+      font-size: 12px;
+      font-weight: 400;
+      color: #64748b;
+    }
+    .profile-note {
+      margin-top: 9px;
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+
+    /* Adaptation spécifique MOBILE uniquement */
     @media (max-width: 768px) {
       .control-panel {
         top: 10px;
@@ -181,16 +326,23 @@
         max-width: 260px;
         font-size: 12.5px;
       }
+      .profile-panel {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: auto;
+        max-width: none;
+      }
     }
   </style>
-<style>
-  .leaflet-control-layers-toggle {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%231e293b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 12 12 22 7 12 2'/%3E%3Cpolyline points='2 17 12 22 22 17'/%3E%3Cpolyline points='2 12 12 17 22 12'/%3E%3C/svg%3E") !important;
-    background-size: 22px 22px !important;
-    background-position: center !important;
-    background-repeat: no-repeat !important;
-  }
-</style>
+  <style>
+    .leaflet-control-layers-toggle {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%231e293b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 2 7 12 12 22 7 12 2'/%3E%3Cpolyline points='2 17 12 22 22 17'/%3E%3Cpolyline points='2 12 12 17 22 12'/%3E%3C/svg%3E") !important;
+      background-size: 22px 22px !important;
+      background-position: center !important;
+      background-repeat: no-repeat !important;
+    }
+  </style>
 </head>
 <body>
   <div id="map"></div>
@@ -203,7 +355,7 @@
 
     <div class="panel-body">
       <label class="section-label" for="archiveSelect">Archive ANFR</label>
-      <select autocomplete=\"off\" id="archiveSelect"></select>
+      <select autocomplete="off" id="archiveSelect"></select>
 
       <span class="section-label">Opérateurs</span>
       <div class="op-list">
@@ -215,7 +367,7 @@
       </div>
 
       <label class="section-label" for="bandeSelect">Bande de fréquence</label>
-      <select autocomplete=\"off\" id="bandeSelect">
+      <select autocomplete="off" id="bandeSelect">
         <option value="all">Toutes les fréquences</option>
         <option value="moins_10">&lt; 10 GHz (6 - 8 GHz)</option>
         <option value="11_15">11 - 15 GHz</option>
@@ -256,6 +408,46 @@
     </div>
   </div>
 
+  <!-- Panneau Profil altimétrique de la liaison -->
+  <div class="profile-panel" id="profilePanel">
+    <div class="profile-header">
+      <div class="profile-title-wrap" id="profileToggle">
+        <span class="profile-chevron">▼</span>
+        <h2 class="profile-title">Profil de la liaison</h2>
+      </div>
+      <div class="profile-actions">
+        <span class="profile-badge" id="profileBadge">Calcul...</span>
+        <button class="profile-close" id="profileClose" type="button" title="Fermer">&times;</button>
+      </div>
+    </div>
+    <div class="profile-body">
+      <div class="profile-chart-box" id="profileChartBox">
+        <span style="font-size:13px;color:#64748b;">Chargement du relief...</span>
+      </div>
+      <div class="profile-grid">
+        <div class="profile-card">
+          <div class="profile-card-label">Bond</div>
+          <div class="profile-card-val" id="profBond">—</div>
+        </div>
+        <div class="profile-card">
+          <div class="profile-card-label">Fréquence</div>
+          <div class="profile-card-val" id="profFreq">—</div>
+        </div>
+        <div class="profile-card">
+          <div class="profile-card-label">Dégagement mini de F1</div>
+          <div class="profile-card-val" id="profF1">—</div>
+        </div>
+        <div class="profile-card">
+          <div class="profile-card-label">Point critique</div>
+          <div class="profile-card-val" id="profCrit">—</div>
+        </div>
+      </div>
+      <div class="profile-note">
+        Relief corrigé de la courbure terrestre (k = 1,33) ; dégagé si 60 % de F1 sont libres.
+      </div>
+    </div>
+  </div>
+
   <script src="lib/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="></script>
   <script>
     const COULEURS = {
@@ -292,7 +484,13 @@
 
     fetch("data/regions.geojson")
       .then((r) => r.ok ? r.json() : null)
-      .then((data) => { regionsGeoJson = data; if (currentRegion !== "all") { updateRegionBoundary(currentRegion); bandeSelect.dispatchEvent(new Event("change")); } })
+      .then((data) => {
+        regionsGeoJson = data;
+        if (currentRegion !== "all") {
+          updateRegionBoundary(currentRegion);
+          refreshActiveOperators();
+        }
+      })
       .catch(() => {});
 
     function updateRegionBoundary(regKey) {
@@ -365,7 +563,6 @@
       const geom = feature.geometry;
       if (!geom) return true;
 
-      // Test exact sur le polygone GeoJSON si charge, sinon repli sur le rectangle bounds
       const targetCode = REGIONS[regKey].code;
       const regFeat = regionsGeoJson && targetCode
         ? regionsGeoJson.features.find((f) => String(f.properties && f.properties.code) === targetCode)
@@ -430,7 +627,7 @@
       document.querySelectorAll(".op-item[data-op-item]").forEach((item) => {
         const key = item.dataset.opItem;
         const labelText = profil[key];
-        const cb = item.querySelector("input[type=\"checkbox\"]");
+        const cb = item.querySelector('input[type="checkbox"]');
         const span = item.querySelector(".op-label");
         if (labelText === null) {
           item.style.display = "none";
@@ -471,6 +668,277 @@
       mobileToggle.textContent = isOpen ? "Fermer ▲" : "Filtres ▼";
     });
 
+    // =========================================================================
+    // MODULE PROFIL ALTIMETRIQUE & ZONE DE FRESNEL (F1)
+    // =========================================================================
+    const profilePanel = document.getElementById("profilePanel");
+    const profileToggle = document.getElementById("profileToggle");
+    const profileClose = document.getElementById("profileClose");
+    const profileBadge = document.getElementById("profileBadge");
+    const profileChartBox = document.getElementById("profileChartBox");
+    const profBond = document.getElementById("profBond");
+    const profFreq = document.getElementById("profFreq");
+    const profF1 = document.getElementById("profF1");
+    const profCrit = document.getElementById("profCrit");
+
+    let selectedLinkHighlight = null;
+    let profileRequestId = 0;
+
+    profileToggle.addEventListener("click", () => {
+      profilePanel.classList.toggle("collapsed");
+    });
+
+    profileClose.addEventListener("click", () => {
+      profilePanel.classList.remove("visible");
+      if (selectedLinkHighlight) {
+        map.removeLayer(selectedLinkHighlight);
+        selectedLinkHighlight = null;
+      }
+    });
+
+    function fmtFr(num, dec = 1) {
+      return Number(num).toFixed(dec).replace(".", ",");
+    }
+
+    function parseHauteursAntennes(hStr) {
+      if (!hStr) return [20, 20];
+      const parts = String(hStr).split("/").map(s => parseFloat(s.replace(/[^\d.]/g, "")));
+      const h1 = !isNaN(parts[0]) && parts[0] > 0 ? parts[0] : 20;
+      const h2 = !isNaN(parts[1]) && parts[1] > 0 ? parts[1] : 20;
+      return [h1, h2];
+    }
+
+    async function fetchElevationProfile(lon1, lat1, lon2, lat2, distKm) {
+      const nbPts = Math.min(140, Math.max(40, Math.round(distKm * 8)));
+      const lons = [];
+      const lats = [];
+      for (let i = 0; i <= nbPts; i++) {
+        const t = i / nbPts;
+        lons.push((lon1 + (lon2 - lon1) * t).toFixed(6));
+        lats.push((lat1 + (lat2 - lat1) * t).toFixed(6));
+      }
+
+      // 1. API Altimetrie IGN Geoplateforme (France Metropolitaine + DROM)
+      try {
+        const ignUrl = `https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevationLine.json?lon=${lons.join("|")}&lat=${lats.join("|")}&resource=ign_rge_alti_wld&sampling=${nbPts + 1}`;
+        const res = await fetch(ignUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.elevations) && data.elevations.length >= 2) {
+            const valid = data.elevations.every(e => typeof e.z === "number" && e.z > -500);
+            if (valid) {
+              return data.elevations.map((e, idx) => ({
+                d: (idx / (data.elevations.length - 1)) * distKm,
+                z: e.z
+              }));
+            }
+          }
+        }
+      } catch (e) {}
+
+      // 2. Repli Open-Elevation si hors couverture IGN
+      const locations = lons.map((lo, idx) => ({ latitude: parseFloat(lats[idx]), longitude: parseFloat(lo) }));
+      const resBackup = await fetch("https://api.open-elevation.com/api/v1/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locations })
+      });
+      if (!resBackup.ok) throw new Error("API relief indisponible");
+      const jsonBackup = await resBackup.json();
+      return jsonBackup.results.map((r, idx) => ({
+        d: (idx / (jsonBackup.results.length - 1)) * distKm,
+        z: r.elevation
+      }));
+    }
+
+    function renderProfileSvg(samples, distKm, freqGhz, hAnt1, hAnt2) {
+      const n = samples.length;
+      const R_TERRE_KM = 6371.0;
+      const K_FACTOR = 1.33;
+      const fVal = parseFloat(freqGhz) || 18.0;
+
+      // Altitude au niveau des antennes aux extremites (d1=0 et d2=0 => courbure = 0)
+      const zBeamStart = samples[0].z + hAnt1;
+      const zBeamEnd = samples[n - 1].z + hAnt2;
+
+      let minPctF1 = Infinity;
+      let minClearanceM = 0;
+      let critIdx = Math.floor(n / 2);
+
+      const pts = samples.map((s, idx) => {
+        const d1 = s.d;
+        const d2 = Math.max(0, distKm - d1);
+        const ratio = distKm > 0 ? d1 / distKm : 0;
+
+        // Bombement terrestre (m) : (d1_km * d2_km * 1000) / (2 * k * R_km)
+        const earthBulgeM = (d1 * d2 * 1000.0) / (2.0 * K_FACTOR * R_TERRE_KM);
+        const zTerrainCorr = s.z + earthBulgeM;
+        const zLos = zBeamStart + (zBeamEnd - zBeamStart) * ratio;
+
+        // Rayon de la 1ere zone de Fresnel (m) : 17.32 * sqrt((d1 * d2) / (f_GHz * D))
+        const rF1 = (d1 > 0 && d2 > 0 && distKm > 0)
+          ? 17.32 * Math.sqrt((d1 * d2) / (fVal * distKm))
+          : 0;
+
+        const clearanceM = zLos - zTerrainCorr;
+
+        // Evalue le degagement hors pylones (entre 2% et 98% du trajet)
+        if (ratio > 0.02 && ratio < 0.98 && rF1 > 0.05) {
+          const pct = (clearanceM / rF1) * 100.0;
+          if (pct < minPctF1) {
+            minPctF1 = pct;
+            minClearanceM = clearanceM;
+            critIdx = idx;
+          }
+        }
+
+        return {
+          d: d1,
+          zTerrain: zTerrainCorr,
+          zLos,
+          zFresnelTop: zLos + rF1,
+          zFresnelBot: zLos - rF1,
+          rF1
+        };
+      });
+
+      if (!isFinite(minPctF1)) {
+        minPctF1 = 100;
+        minClearanceM = pts[critIdx].zLos - pts[critIdx].zTerrain;
+      }
+
+      const isDegage = minPctF1 >= 60.0;
+      profileBadge.textContent = isDegage ? "Dégagé" : "Obstrué";
+      profileBadge.className = "profile-badge " + (isDegage ? "degage" : "obstrue");
+
+      profBond.textContent = `${fmtFr(distKm, 1)} km`;
+      profFreq.textContent = freqGhz && freqGhz !== "?" ? `${fmtFr(fVal, 1)} GHz` : "N/C";
+      profF1.innerHTML = `${Math.round(minPctF1)} % <span>(${fmtFr(minClearanceM, 1)} m)</span>`;
+      profCrit.textContent = `à ${fmtFr(pts[critIdx].d, 1)} km`;
+
+      // Bornes verticales du graphique SVG
+      let zMin = Infinity;
+      let zMax = -Infinity;
+      pts.forEach(p => {
+        zMin = Math.min(zMin, p.zTerrain);
+        zMax = Math.max(zMax, p.zFresnelTop, p.zTerrain);
+      });
+      const zRange = Math.max(15, zMax - zMin);
+      zMin = Math.floor((zMin - zRange * 0.12) / 5) * 5;
+      zMax = Math.ceil((zMax + zRange * 0.12) / 5) * 5;
+
+      const W = 360, H = 135;
+      const padL = 32, padR = 10, padT = 10, padB = 22;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const xOf = (d) => padL + (distKm > 0 ? (d / distKm) * plotW : 0);
+      const yOf = (z) => padT + plotH - ((z - zMin) / (zMax - zMin)) * plotH;
+
+      // Polygone du terrain
+      const terrainLine = pts.map(p => `${xOf(p.d).toFixed(1)},${yOf(p.zTerrain).toFixed(1)}`).join(" L ");
+      const terrainArea = `M ${xOf(0).toFixed(1)},${(padT + plotH).toFixed(1)} L ${terrainLine} L ${xOf(distKm).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+
+      // Polygone de l'ellipse de Fresnel F1
+      const fresnelTop = pts.map(p => `${xOf(p.d).toFixed(1)},${yOf(p.zFresnelTop).toFixed(1)}`).join(" L ");
+      const fresnelBot = [...pts].reverse().map(p => `${xOf(p.d).toFixed(1)},${yOf(p.zFresnelBot).toFixed(1)}`).join(" L ");
+      const fresnelArea = `M ${fresnelTop} L ${fresnelBot} Z`;
+
+      // Ligne inferieure F1 (pointilles)
+      const fresnelBotLine = `M ` + pts.map(p => `${xOf(p.d).toFixed(1)},${yOf(p.zFresnelBot).toFixed(1)}`).join(" L ");
+
+      // Graduations Y (3 niveaux)
+      const zMid = Math.round((zMin + zMax) / 2);
+      const yTicks = [zMin, zMid, zMax].map(zv => {
+        const yy = yOf(zv).toFixed(1);
+        return `
+          <line x1="${padL}" y1="${yy}" x2="${W - padR}" y2="${yy}" stroke="#e2e8f0" stroke-width="1" />
+          <text x="${padL - 5}" y="${Number(yy) + 3}" text-anchor="end" font-size="9.5" fill="#94a3b8">${Math.round(zv)}</text>
+        `;
+      }).join("");
+
+      // Graduations X (tous les 1, 2, 5 ou 10 km selon la longueur)
+      const stepKm = distKm <= 8 ? 1 : distKm <= 20 ? 2 : distKm <= 50 ? 5 : 10;
+      let xTicks = `<text x="${padL}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="#94a3b8">0 m</text>`;
+      for (let km = stepKm; km < distKm * 0.96; km += stepKm) {
+        const xx = xOf(km).toFixed(1);
+        xTicks += `<text x="${xx}" y="${H - 5}" text-anchor="middle" font-size="9.5" fill="#94a3b8">${km} km</text>`;
+      }
+
+      // Pylones et point critique
+      const x0 = xOf(0).toFixed(1);
+      const xEnd = xOf(distKm).toFixed(1);
+      const crit = pts[critIdx];
+      const xc = xOf(crit.d).toFixed(1);
+      const ycLos = yOf(crit.zLos).toFixed(1);
+      const ycTer = yOf(crit.zTerrain).toFixed(1);
+      const critColor = isDegage ? "#2e7d32" : "#dc2626";
+
+      profileChartBox.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+          ${yTicks}
+          ${xTicks}
+          <!-- Zone de Fresnel F1 -->
+          <path d="${fresnelArea}" fill="#3b82f6" fill-opacity="0.16" />
+          <path d="${fresnelBotLine}" fill="none" stroke="#60a5fa" stroke-width="1.2" stroke-dasharray="3,3" />
+          <!-- Ligne de visee directe -->
+          <line x1="${x0}" y1="${yOf(zBeamStart).toFixed(1)}" x2="${xEnd}" y2="${yOf(zBeamEnd).toFixed(1)}" stroke="#2563eb" stroke-width="1.8" />
+          <!-- Relief -->
+          <path d="${terrainArea}" fill="#d6cbb8" fill-opacity="0.65" />
+          <path d="M ${terrainLine}" fill="none" stroke="#8c7a5b" stroke-width="1.5" />
+          <!-- Pylones extremes -->
+          <line x1="${x0}" y1="${yOf(samples[0].z).toFixed(1)}" x2="${x0}" y2="${yOf(zBeamStart).toFixed(1)}" stroke="#1e293b" stroke-width="2.2" />
+          <line x1="${xEnd}" y1="${yOf(samples[n - 1].z).toFixed(1)}" x2="${xEnd}" y2="${yOf(zBeamEnd).toFixed(1)}" stroke="#1e293b" stroke-width="2.2" />
+          <!-- Point critique -->
+          <line x1="${xc}" y1="${ycLos}" x2="${xc}" y2="${ycTer}" stroke="${critColor}" stroke-width="1.4" stroke-dasharray="2.5,2.5" />
+          <circle cx="${xc}" cy="${ycTer}" r="3.5" fill="${critColor}" />
+        </svg>
+      `;
+    }
+
+    async function openLinkProfile(feature) {
+      const p = feature.properties;
+      const coords = feature.geometry.coordinates;
+      const [lon1, lat1] = coords[0];
+      const [lon2, lat2] = coords[1];
+      const distKm = parseFloat(p.d) || 1.0;
+      const [hAnt1, hAnt2] = parseHauteursAntennes(p.h);
+
+      // Surligne la liaison selectionnee sur la carte
+      if (selectedLinkHighlight) map.removeLayer(selectedLinkHighlight);
+      selectedLinkHighlight = L.polyline([[lat1, lon1], [lat2, lon2]], {
+        color: "#0f172a",
+        weight: 5,
+        opacity: 0.85,
+        dashArray: "8, 6"
+      }).addTo(map);
+
+      profilePanel.classList.remove("collapsed");
+      profilePanel.classList.add("visible");
+      profileBadge.textContent = "Calcul...";
+      profileBadge.className = "profile-badge";
+      profileChartBox.innerHTML = `<span style="font-size:13px;color:#64748b;">Récupération du profil altimétrique IGN...</span>`;
+      profBond.textContent = `${fmtFr(distKm, 1)} km`;
+      profFreq.textContent = p.f && p.f !== "?" ? `${fmtFr(p.f, 1)} GHz` : "N/C";
+      profF1.textContent = "—";
+      profCrit.textContent = "—";
+
+      const reqId = ++profileRequestId;
+      try {
+        const samples = await fetchElevationProfile(lon1, lat1, lon2, lat2, distKm);
+        if (reqId !== profileRequestId) return;
+        renderProfileSvg(samples, distKm, p.f, hAnt1, hAnt2);
+      } catch (err) {
+        if (reqId !== profileRequestId) return;
+        profileBadge.textContent = "Erreur";
+        profileBadge.className = "profile-badge obstrue";
+        profileChartBox.innerHTML = `<span style="font-size:12.5px;color:#dc2626;">Impossible de charger le relief pour cette liaison.</span>`;
+      }
+    }
+
+    // =========================================================================
+    // INFOBULLES & COUCHES GEOJSON
+    // =========================================================================
     function buildPopupSite(p, coords) {
       const fhs = (p.fhs || []).filter(f => currentBand === "all" || f.b === currentBand);
       const lignes = fhs.map(f =>
@@ -503,6 +971,10 @@
         <div><b>Distance :</b> ${p.d} km | <b>Azimut :</b> ${p.az}°</div>
         <div><b>Hauteurs antennes :</b> ${p.h}</div>
         <div><b>Supports :</b> #${p.s1} &harr; #${p.s2}</div>
+        <button type="button" class="btn-profil" data-open-profile="1">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Profil altimétrique &amp; Fresnel
+        </button>
       `;
     }
 
@@ -510,7 +982,6 @@
       const color = COULEURS[op] || "#334155";
       const zs = getZoomStyle(map.getZoom());
 
-      // Repere les supports voisins relies a la region selectionnee par un faisceau inter-regional
       const linkedSupportIds = new Set();
       if (currentRegion !== "all" && Array.isArray(geojson.features)) {
         for (const feat of geojson.features) {
@@ -531,7 +1002,10 @@
             if (props.kind === "link" && props.b !== currentBand) return false;
             if (props.kind === "site" && (!Array.isArray(props.bs) || !props.bs.includes(currentBand))) return false;
           }
-          if (currentRegion === "all") return true;
+          if (currentRegion === "all") {
+            feature._isRemoteEndpoint = false;
+            return true;
+          }
           const inReg = featureInRegion(feature, currentRegion);
           if (props.kind === "site") {
             const isLinkedOutside = !inReg && props.sid != null && linkedSupportIds.has(String(props.sid));
@@ -558,13 +1032,22 @@
           return marker;
         },
         onEachFeature: (feature, layer) => {
-          layer.on("click", () => {
+          layer.on("click", (e) => {
             const p = feature.properties;
             let html = p.kind === "site" ? buildPopupSite(p, feature.geometry.coordinates) : buildPopupLink(p);
             if (feature._isRemoteEndpoint) {
               html = `<div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">&rarr; Site correspondant (hors r&eacute;gion)</div>` + html;
             }
-            layer.bindPopup(html).openPopup();
+            const popup = L.popup().setLatLng(e.latlng || layer.getBounds().getCenter()).setContent(html).openOn(map);
+            if (p.kind === "link") {
+              // Ouvre aussi directement le profil ou branche le bouton de l'infobulle
+              openLinkProfile(feature);
+              setTimeout(() => {
+                const el = popup.getElement();
+                const btn = el && el.querySelector("[data-open-profile]");
+                if (btn) btn.addEventListener("click", () => openLinkProfile(feature));
+              }, 0);
+            }
           });
         }
       });
@@ -609,7 +1092,6 @@
         }
         if (opLoadTokens[op] !== token) return;
 
-        // Re-nettoie par securite avant ajout
         if (activeLayers[op]) {
           if (activeLayers[op].clearLayers) activeLayers[op].clearLayers();
           map.removeLayer(activeLayers[op]);
@@ -665,7 +1147,7 @@
 
     init();
   </script>
-<script>
+  <script>
     // Fonds de carte (OSM Standard + Plan IGN + Satellite IGN) avec secours automatique
     var osmStdLayer = null;
     map.eachLayer(function(l) { if (l instanceof L.TileLayer) osmStdLayer = l; });
@@ -681,7 +1163,6 @@
     });
 
     if (osmStdLayer) {
-      // Secours automatique global (circuit-breaker) : des 3 erreurs OSM, coupe OSM et bascule sur Plan IGN
       var osmErrorCount = 0;
       var osmSwitchedToIgn = false;
       osmStdLayer.on('tileerror', function() {
@@ -696,15 +1177,14 @@
         osmErrorCount = 0;
       });
 
-      // Selecteur utilisateur en bas a droite
       L.control.layers({
         "OpenStreetMap": osmStdLayer,
         "Plan IGN": planIgn,
         "Satellite IGN": orthoIgn
       }, null, { position: 'bottomright' }).addTo(map);
     }
-</script>
-<script>
+  </script>
+  <script>
     // Adaptation dynamique de la taille des points et liens au niveau de zoom
     map.on("zoomend", () => {
       const zs = getZoomStyle(map.getZoom());
@@ -712,8 +1192,9 @@
         if (!group || !group.eachLayer) return;
         group.eachLayer((layer) => {
           if (layer instanceof L.CircleMarker) {
-            layer.setRadius(zs.radius);
-            layer.setStyle({ weight: zs.pointWeight });
+            const isRemote = Boolean(layer._isRemoteEndpoint);
+            layer.setRadius(isRemote ? Math.max(1.8, zs.radius * 0.8) : zs.radius);
+            layer.setStyle({ weight: isRemote ? Math.max(0.5, zs.pointWeight * 0.7) : zs.pointWeight });
           } else if (layer.setStyle) {
             layer.setStyle({ weight: zs.lineWeight, opacity: zs.lineOpacity });
           }
@@ -731,10 +1212,10 @@
         map.fitBounds(REGIONS[currentRegion].bounds, { padding: [20, 20] });
       }
       updateOperatorLabels(currentRegion);
-      bandeSelect.dispatchEvent(new Event("change"));
+      refreshActiveOperators();
     });
 
-    // Reinitialise proprement les menus et cases a cocher au F5 (evite le cache formulaire navigateur)
+    // Reinitialise proprement les menus et cases a cocher au F5
     function resetControlsToDefault() {
       if (bandeSelect) bandeSelect.value = "all";
       if (regionSelect) regionSelect.value = "all";
@@ -743,7 +1224,7 @@
       if (typeof updateRegionBoundary === "function") {
         updateRegionBoundary("all");
       }
-      document.querySelectorAll("#controlPanel input[type=\"checkbox\"]").forEach((cb) => {
+      document.querySelectorAll('#controlPanel input[type="checkbox"]').forEach((cb) => {
         cb.checked = false;
       });
       updateOperatorLabels("all");
@@ -752,30 +1233,27 @@
     window.addEventListener("pageshow", (e) => {
       if (e.persisted) resetControlsToDefault();
     });
-</script>
+  </script>
   <script>
-(async function checkAnfrUpdate() {
-  try {
-    const res = await fetch('data/archives.json?t=' + Date.now());
-    const archives = await res.json();
-    const raw = Array.isArray(archives) ? archives[0] : (archives.latest || Object.values(archives)[0]);
-    const latest = typeof raw === 'object' && raw !== null
-      ? (raw.label || raw.nom || raw.name || raw.date || raw.id || raw.mois || JSON.stringify(raw))
-      : String(raw);
-    const lastSeen = localStorage.getItem('carte_fh_last_archive');
+    (async function checkAnfrUpdate() {
+      try {
+        const res = await fetch('data/archives.json?t=' + Date.now());
+        const archives = await res.json();
+        const raw = Array.isArray(archives) ? archives[0] : (archives.latest || Object.values(archives)[0]);
+        const latest = typeof raw === 'object' && raw !== null
+          ? (raw.label || raw.nom || raw.name || raw.date || raw.id || raw.mois || JSON.stringify(raw))
+          : String(raw);
+        const lastSeen = localStorage.getItem('carte_fh_last_archive');
 
-    if (lastSeen && lastSeen !== '[object Object]' && latest && latest !== lastSeen) {
-      const banner = document.createElement('div');
-      banner.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;background:#1e293b;color:#fff;padding:10px 16px;border-radius:12px;font:14px sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;white-space:nowrap;';
-      banner.innerHTML = `<span>Nouvelles données ANFR : <b>${latest}</b></span><button style="background:#3b82f6;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:600;cursor:pointer;" onclick="location.reload()">Actualiser</button>`;
-      document.body.appendChild(banner);
-    }
-    if (latest) localStorage.setItem('carte_fh_last_archive', latest);
-  } catch (e) {}
-})();
-</script>
-</body>
-</html>
-
+        if (lastSeen && lastSeen !== '[object Object]' && latest && latest !== lastSeen) {
+          const banner = document.createElement('div');
+          banner.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;background:#1e293b;color:#fff;padding:10px 16px;border-radius:12px;font:14px sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center;white-space:nowrap;';
+          banner.innerHTML = `<span>Nouvelles données ANFR : <b>${latest}</b></span><button style="background:#3b82f6;color:#fff;border:none;padding:6px 12px;border-radius:8px;font-weight:600;cursor:pointer;" onclick="location.reload()">Actualiser</button>`;
+          document.body.appendChild(banner);
+        }
+        if (latest) localStorage.setItem('carte_fh_last_archive', latest);
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>

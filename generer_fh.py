@@ -39,6 +39,8 @@ def formater_label_archive(archive_id):
 
 def detecter_archive_depuis_stations(stations):
     dates = pd.to_datetime(stations["DTE_MODIF"], format="%d/%m/%Y", errors="coerce").dropna()
+    annee_max_valide = datetime.now().year + 1
+    dates = dates[dates.dt.year <= annee_max_valide]
     if not dates.empty:
         d_max = dates.max()
         return f"{d_max.year}-{d_max.month:02d}"
