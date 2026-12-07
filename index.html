@@ -1042,20 +1042,29 @@
                 if (btn) btn.addEventListener("click", () => openLinkProfile(feature));
               }, 0);
             } else if (p.kind === "site") {
+              const fhs = (p.fhs || []).filter(f => currentBand === "all" || f.b === currentBand);
+              const trouverLiaison = (fh) => (geojson.features || []).find(ft =>
+                ft.properties &&
+                ft.properties.kind === "link" &&
+                ((String(ft.properties.s1) === String(p.sid) && String(ft.properties.s2) === String(fh.to)) ||
+                 (String(ft.properties.s2) === String(p.sid) && String(ft.properties.s1) === String(fh.to)))
+              );
+
+              // Affiche automatiquement le profil du premier faisceau du site
+              if (fhs.length > 0) {
+                const firstLink = trouverLiaison(fhs[0]);
+                if (firstLink) openLinkProfile(firstLink);
+              }
+
+              // Permet aussi de basculer sur un autre faisceau en cliquant dans la liste
               setTimeout(() => {
                 const el = popup.getElement();
                 if (!el) return;
-                const fhs = (p.fhs || []).filter(f => currentBand === "all" || f.b === currentBand);
                 el.querySelectorAll("[data-fh-idx]").forEach((row) => {
                   row.addEventListener("click", () => {
                     const fh = fhs[Number(row.dataset.fhIdx)];
                     if (!fh) return;
-                    const linkFeat = (geojson.features || []).find(ft =>
-                      ft.properties &&
-                      ft.properties.kind === "link" &&
-                      ((String(ft.properties.s1) === String(p.sid) && String(ft.properties.s2) === String(fh.to)) ||
-                       (String(ft.properties.s2) === String(p.sid) && String(ft.properties.s1) === String(fh.to)))
-                    );
+                    const linkFeat = trouverLiaison(fh);
                     if (linkFeat) openLinkProfile(linkFeat);
                   });
                 });
