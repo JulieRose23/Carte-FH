@@ -941,8 +941,11 @@
     // =========================================================================
     function buildPopupSite(p, coords) {
       const fhs = (p.fhs || []).filter(f => currentBand === "all" || f.b === currentBand);
-      const lignes = fhs.map(f =>
-        `<div class="popup-fh-row"><span>${f.az}° &rarr; #${f.to}</span><span><b>${f.f} GHz</b> &bull; ${f.d} km</span></div>`
+      const lignes = fhs.map((f, idx) =>
+        `<div class="popup-fh-row" data-fh-idx="${idx}" title="Afficher le profil altimétrique" style="cursor:pointer;padding:4px 6px;border-radius:5px;transition:background 0.15s;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
+          <span>${f.az}° &rarr; #${f.to}</span>
+          <span><b>${f.f} GHz</b> &bull; ${f.d} km 📈</span>
+        </div>`
       ).join("");
 
       const cartoradioUrl = `https://www.cartoradio.fr/#/cartographie/all/lonlat/${coords[0]}/${coords[1]}`;
@@ -954,7 +957,7 @@
         <div><b>Implantation :</b> ${p.di} | <b>Modif :</b> ${p.dm}</div>
         <div><b>Mise en service :</b> ${p.ds}</div>
         <div class="popup-fh-list">
-          <b>Faisceaux (${fhs.length}) :</b>
+          <b>Faisceaux (${fhs.length}) <span style="font-weight:400;color:#64748b;font-size:11px;">(cliquer pour le profil)</span> :</b>
           ${lignes || "<div>Aucun faisceau dans cette bande</div>"}
         </div>
         <a href="${cartoradioUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;padding:6px 10px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:600;width:100%;box-sizing:border-box;">
@@ -1033,25 +1036,47 @@
         },
         onEachFeature: (feature, layer) => {
           layer.on("click", (e) => {
+            if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
             const p = feature.properties;
             let html = p.kind === "site" ? buildPopupSite(p, feature.geometry.coordinates) : buildPopupLink(p);
             if (feature._isRemoteEndpoint) {
               html = `<div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">&rarr; Site correspondant (hors r&eacute;gion)</div>` + html;
             }
-            const popup = L.popup().setLatLng(e.latlng || layer.getBounds().getCenter()).setContent(html).openOn(map);
+            const latlng = p.kind === "site"
+              ? layer.getLatLng()
+              : (e && e.latlng ? e.latlng : layer.getBounds().getCenter());
+
+            const popup = L.popup().setLatLng(latlng).setContent(html).openOn(map);
+
             if (p.kind === "link") {
-              // Ouvre aussi directement le profil ou branche le bouton de l'infobulle
               openLinkProfile(feature);
               setTimeout(() => {
                 const el = popup.getElement();
                 const btn = el && el.querySelector("[data-open-profile]");
                 if (btn) btn.addEventListener("click", () => openLinkProfile(feature));
               }, 0);
+            } else if (p.kind === "site") {
+              setTimeout(() => {
+                const el = popup.getElement();
+                if (!el) return;
+                const fhs = (p.fhs || []).filter(f => currentBand === "all" || f.b === currentBand);
+                el.querySelectorAll("[data-fh-idx]").forEach((row) => {
+                  row.addEventListener("click", () => {
+                    const fh = fhs[Number(row.dataset.fhIdx)];
+                    if (!fh) return;
+                    const linkFeat = (geojson.features || []).find(ft =>
+                      ft.properties &&
+                      ft.properties.kind === "link" &&
+                      ((String(ft.properties.s1) === String(p.sid) && String(ft.properties.s2) === String(fh.to)) ||
+                       (String(ft.properties.s2) === String(p.sid) && String(ft.properties.s1) === String(fh.to)))
+                    );
+                    if (linkFeat) openLinkProfile(linkFeat);
+                  });
+                });
+              }, 0);
             }
           });
         }
-      });
-    }
 
     const opLoadTokens = {};
     const MAX_CACHE_ENTRIES = 12;
