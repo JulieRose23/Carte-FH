@@ -20,6 +20,8 @@ MOIS_FR = {
     "09": "Septembre", "10": "Octobre", "11": "Novembre", "12": "Décembre"
 }
 
+OPERATEURS_LISTE = ["orange", "sfr", "bouygues", "free", "tdf", "autres"]
+
 
 def ecrire_log_erreur(exc):
     DOSSIER_LOG.mkdir(parents=True, exist_ok=True)
@@ -107,6 +109,8 @@ def classer_operateur(nom):
         return "bouygues"
     if "FREE" in nom or "TELCO OI" in nom:
         return "free"
+    if "TDF" in nom:
+        return "tdf"
     return "autres"
 
 
@@ -181,6 +185,17 @@ def filtrer_saute_mouton(liens_candidats, sites_coords_par_bande):
     return liens_valides
 
 
+def point_destination(lat, lon, azimut_deg, dist_km):
+    R = 6371.0
+    brng = np.radians(azimut_deg)
+    lat1 = np.radians(lat)
+    lon1 = np.radians(lon)
+    d_r = dist_km / R
+    lat2 = np.arcsin(np.sin(lat1) * np.cos(d_r) + np.cos(lat1) * np.sin(d_r) * np.cos(brng))
+    lon2 = lon1 + np.arctan2(np.sin(brng) * np.sin(d_r) * np.cos(lat1), np.cos(d_r) - np.sin(lat1) * np.sin(lat2))
+    return float(np.degrees(lat2)), float(np.degrees(lon2))
+
+
 def main():
     print("1. Chargement des tables ANFR...")
     stations = lire_table_anfr(
@@ -208,7 +223,14 @@ def main():
     exploitants = lire_table_anfr("SUP_EXPLOITANT.txt", ["ADM_ID", "ADM_LB_NOM"])
     bandes = lire_table_anfr("SUP_BANDE.txt", ["EMR_ID", "BAN_NB_F_DEB", "BAN_FG_UNITE"])
 
-    print("2. Conversion des frequences en GHz et filtrage FH...")
+    print("2. Identification des sites mobiles et conversion des frequences...")
+    # Detection des SUP_ID hebergeant au moins un emetteur radio mobile (2G/3G/4G/5G)
+    sys_upper = emetteurs["EMR_LB_SYSTEME"].astype(str).str.upper()
+    masque_mobile = sys_upper.str.startswith(("GSM", "UMTS", "LTE", "5G"))
+    aer_mobiles = set(emetteurs.loc[masque_mobile, "AER_ID"].dropna().unique())
+    supports_mobiles = set(antennes.loc[antennes["AER_ID"].isin(aer_mobiles), "SUP_ID"].dropna().astype(int).unique())
+    print(f"   -> {len(supports_mobiles)} supports identifies avec antenne(s) mobile(s)")
+
     bandes = bandes.dropna(subset=["BAN_NB_F_DEB"]).drop_duplicates(subset=["EMR_ID"]).copy()
     f_val = pd.to_numeric(bandes["BAN_NB_F_DEB"].astype(str).str.replace(",", "."), errors="coerce").fillna(0.0)
     unite = bandes["BAN_FG_UNITE"].astype(str).str.strip().str.upper()
@@ -247,11 +269,32 @@ def main():
     print("3. Appairage geometrique operateur par operateur (anti-superposition + portee par bande)...")
     rayon_recherche_rad = DISTANCE_MAX_KM / 6371.0
 
-    for fai in ["orange", "sfr", "bouygues", "free", "autres"]:
+    for fai in OPERATEURS_LISTE:
         sub = df[df["fai"] == fai].reset_index(drop=True)
         liens_candidats = []
         emetteurs_utilises = set()
         paires_vues = set()
+
+        hauteurs_ant = pd.to_numeric(sub["AER_NB_ALT_BAS"].astype(str).str.replace(",", "."), errors="coerce").fillna(0).values
+        hauteurs_sup = pd.to_numeric(sub["SUP_NM_HAUT"].astype(str).str.replace(",", "."), errors="coerce").fillna(0).values
+        sta_nums = [nettoyer_texte(x) for x in sub["STA_NM_ANFR"].values]
+        dtes_imp = [nettoyer_texte(x) for x in sub["DTE_IMPLANTATION"].values]
+        dtes_mod = [nettoyer_texte(x) for x in sub["DTE_MODIF"].values]
+        dtes_mes = [nettoyer_texte(x) for x in sub["DTE_EN_SERVICE"].values]
+        lieux = [nettoyer_texte(x) for x in sub["ADR_LB_LIEU"].values]
+        adrs = [nettoyer_texte(x) for x in sub["ADR_LB_ADD1"].values]
+        cps = [nettoyer_texte(x).replace(".0", "") for x in sub["ADR_NM_CP"].values]
+
+        def formater_adresse(idx):
+            morceaux = [m for m in (lieux[idx], adrs[idx], cps[idx]) if m]
+            return ", ".join(morceaux) if morceaux else "Adresse non renseignée"
+
+        lats = sub["lat"].values
+        lons = sub["lon"].values
+        azimuts = sub["azimut"].values
+        sup_ids = sub["SUP_ID"].values
+        emr_ids = sub["EMR_ID"].values
+        freqs = sub["freq_ghz"].values
 
         if len(sub) > 1:
             coords_rad = np.radians(sub[["lat", "lon"]].values)
@@ -262,17 +305,9 @@ def main():
                 idx_i = paires[:, 0]
                 idx_j = paires[:, 1]
 
-                sup_ids = sub["SUP_ID"].values
-                emr_ids = sub["EMR_ID"].values
-                freqs = sub["freq_ghz"].values
-
                 masque = (sup_ids[idx_i] != sup_ids[idx_j]) & (np.abs(freqs[idx_i] - freqs[idx_j]) <= 12.0)
                 idx_i = idx_i[masque]
                 idx_j = idx_j[masque]
-
-                lats = sub["lat"].values
-                lons = sub["lon"].values
-                azimuts = sub["azimut"].values
 
                 phi1 = np.radians(lats[idx_i])
                 phi2 = np.radians(lats[idx_j])
@@ -300,13 +335,12 @@ def main():
                 a = np.sin(dphi / 2.0) ** 2 + np.cos(phi1) * np.cos(phi2) * np.sin(dlambda / 2.0) ** 2
                 distances = np.round(2.0 * 6371.0 * np.arctan2(np.sqrt(a), np.sqrt(1.0 - a)), 2)
 
-                # Portee maximale realiste selon la bande de frequence
                 f_moy = (freqs[idx_i] + freqs[idx_j]) * 0.5
                 dist_max_bande = np.where(
-                    f_moy >= 60.0, 10.0,           # 70-80 GHz (E-Band) : max 10 km
-                    np.where(f_moy >= 30.0, 22.0,  # 32-38 GHz : max 22 km
-                    np.where(f_moy >= 20.0, 40.0,  # 23-26 GHz : max 40 km
-                    DISTANCE_MAX_KM))              # <= 18 GHz : jusqu'a 120 km
+                    f_moy >= 60.0, 10.0,
+                    np.where(f_moy >= 30.0, 22.0,
+                    np.where(f_moy >= 20.0, 40.0,
+                    DISTANCE_MAX_KM))
                 )
                 masque_dist = ((np.abs(freqs[idx_i] - freqs[idx_j]) <= 3.0) | (distances <= 10.0)) & (distances <= dist_max_bande)
                 idx_i = idx_i[masque_dist]
@@ -315,20 +349,6 @@ def main():
 
                 score_align = diff1[masque_az][masque_dist] + diff2[masque_az][masque_dist]
                 ordre = np.argsort(score_align)
-
-                hauteurs_ant = pd.to_numeric(sub["AER_NB_ALT_BAS"].astype(str).str.replace(",", "."), errors="coerce").fillna(0).values
-                hauteurs_sup = pd.to_numeric(sub["SUP_NM_HAUT"].astype(str).str.replace(",", "."), errors="coerce").fillna(0).values
-                sta_nums = [nettoyer_texte(x) for x in sub["STA_NM_ANFR"].values]
-                dtes_imp = [nettoyer_texte(x) for x in sub["DTE_IMPLANTATION"].values]
-                dtes_mod = [nettoyer_texte(x) for x in sub["DTE_MODIF"].values]
-                dtes_mes = [nettoyer_texte(x) for x in sub["DTE_EN_SERVICE"].values]
-                lieux = [nettoyer_texte(x) for x in sub["ADR_LB_LIEU"].values]
-                adrs = [nettoyer_texte(x) for x in sub["ADR_LB_ADD1"].values]
-                cps = [nettoyer_texte(x).replace(".0", "") for x in sub["ADR_NM_CP"].values]
-
-                def formater_adresse(idx):
-                    morceaux = [m for m in (lieux[idx], adrs[idx], cps[idx]) if m]
-                    return ", ".join(morceaux) if morceaux else "Adresse non renseignée"
 
                 sites_coords_par_bande = {}
 
@@ -356,6 +376,9 @@ def main():
                     sites_coords_par_bande.setdefault(bande_cat, set()).add((float(lats[i]), float(lons[i])))
                     sites_coords_par_bande[bande_cat].add((float(lats[j]), float(lons[j])))
 
+                    s1_int = int(sup_ids[i])
+                    s2_int = int(sup_ids[j])
+
                     liens_candidats.append({
                         "lat1": float(lats[i]), "lon1": float(lons[i]),
                         "lat2": float(lats[j]), "lon2": float(lons[j]),
@@ -365,7 +388,9 @@ def main():
                         "az1": round(float(azimuts[i]), 1),
                         "az2": round(float(azimuts[j]), 1),
                         "h": f"{hauteurs_ant[i]}m / {hauteurs_ant[j]}m",
-                        "s1": int(sup_ids[i]), "s2": int(sup_ids[j]),
+                        "s1": s1_int, "s2": s2_int,
+                        "m1": 1 if s1_int in supports_mobiles else 0,
+                        "m2": 1 if s2_int in supports_mobiles else 0,
                         "hs1": float(hauteurs_sup[i]), "hs2": float(hauteurs_sup[j]),
                         "sta1": sta_nums[i], "sta2": sta_nums[j],
                         "di1": dtes_imp[i] or "N/C", "di2": dtes_imp[j] or "N/C",
@@ -381,15 +406,16 @@ def main():
         sites = {}
 
         for l in liens_candidats:
-            for sid, cible, az_local, lat, lon, adr, hs, sta, di, dm, ds in (
-                (l["s1"], l["s2"], l["az1"], l["lat1"], l["lon1"], l["adr1"], l["hs1"], l["sta1"], l["di1"], l["dm1"], l["ds1"]),
-                (l["s2"], l["s1"], l["az2"], l["lat2"], l["lon2"], l["adr2"], l["hs2"], l["sta2"], l["di2"], l["dm2"], l["ds2"]),
+            for sid, cible, az_local, lat, lon, adr, hs, sta, di, dm, ds, mob in (
+                (l["s1"], l["s2"], l["az1"], l["lat1"], l["lon1"], l["adr1"], l["hs1"], l["sta1"], l["di1"], l["dm1"], l["ds1"], l["m1"]),
+                (l["s2"], l["s1"], l["az2"], l["lat2"], l["lon2"], l["adr2"], l["hs2"], l["sta2"], l["di2"], l["dm2"], l["ds2"], l["m2"]),
             ):
                 if sid not in sites:
                     sites[sid] = {
                         "lat": round(lat, 5), "lon": round(lon, 5),
                         "adr": adr, "hs": hs, "sta": sta,
                         "di": di, "dm": dm, "ds": ds,
+                        "mob": mob,
                         "bandes": set(), "fhs": []
                     }
                 sites[sid]["bandes"].add(l["b"])
@@ -420,12 +446,66 @@ def main():
                     "h": l["h"],
                     "s1": l["s1"],
                     "s2": l["s2"],
+                    "m1": l["m1"],
+                    "m2": l["m2"],
                     "ds1": l["ds1"],
                     "ds2": l["ds2"],
                 },
             })
 
         nb_liens = len(features)
+
+        # Ajout des emetteurs FH non resolus (orphelins) sous forme de court segment directionnel (1.5 km)
+        nb_orphelins = 0
+        for idx in range(len(sub)):
+            emr_id = int(emr_ids[idx])
+            if emr_id in emetteurs_utilises:
+                continue
+            sid = int(sup_ids[idx])
+            lat1, lon1 = float(lats[idx]), float(lons[idx])
+            az = round(float(azimuts[idx]), 1)
+            lat2, lon2 = point_destination(lat1, lon1, az, 1.5)
+            f_val_emr = float(freqs[idx])
+            bande_cat = classer_bande_ghz(f_val_emr)
+            mob = 1 if sid in supports_mobiles else 0
+            ds = dtes_mes[idx] or "N/C"
+
+            if sid not in sites:
+                sites[sid] = {
+                    "lat": round(lat1, 5), "lon": round(lon1, 5),
+                    "adr": formater_adresse(idx), "hs": float(hauteurs_sup[idx]),
+                    "sta": sta_nums[idx],
+                    "di": dtes_imp[idx] or "N/C",
+                    "dm": dtes_mod[idx] or "N/C",
+                    "ds": ds,
+                    "mob": mob,
+                    "bandes": set(), "fhs": []
+                }
+            sites[sid]["bandes"].add(bande_cat)
+
+            features.append({
+                "type": "Feature",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [
+                        [round(lon1, 5), round(lat1, 5)],
+                        [round(lon2, 5), round(lat2, 5)],
+                    ],
+                },
+                "properties": {
+                    "kind": "unmatched",
+                    "op": fai,
+                    "f": round(f_val_emr, 1) if f_val_emr > 0 else "?",
+                    "b": bande_cat,
+                    "az": az,
+                    "h": f"{hauteurs_ant[idx]}m",
+                    "s1": sid,
+                    "m1": mob,
+                    "ds1": ds,
+                },
+            })
+            nb_orphelins += 1
+
         for sid, info in sites.items():
             fhs_tries = sorted(info["fhs"], key=lambda x: x["az"])
             features.append({
@@ -444,6 +524,7 @@ def main():
                     "di": info["di"],
                     "dm": info["dm"],
                     "ds": info["ds"],
+                    "mob": info["mob"],
                     "n": len(fhs_tries),
                     "bs": list(info["bandes"]),
                     "fhs": fhs_tries,
@@ -454,7 +535,7 @@ def main():
         chemin = dossier_archive / f"fh_{fai}.geojson"
         with open(chemin, "w", encoding="utf-8") as f:
             json.dump(geojson, f, separators=(",", ":"), ensure_ascii=False)
-        print(f"   -> {chemin.name} genere ({nb_liens} liaisons, {len(sites)} sites)")
+        print(f"   -> {chemin.name} genere ({nb_liens} liaisons resolues, {nb_orphelins} non resolues, {len(sites)} sites)")
 
     mettre_a_jour_index_archives(archive_id, archive_label)
     print("4. Index archives.json mis a jour.")

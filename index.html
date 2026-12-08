@@ -29,7 +29,9 @@
       border-radius: 12px;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16);
       padding: 16px 18px;
-      width: 270px;
+      width: 280px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
       color: #1e293b;
       transition: all 0.2s ease;
     }
@@ -75,7 +77,7 @@
       color: #1e293b;
       outline: none;
     }
-    .op-list {
+    .op-list, .filter-list {
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -84,7 +86,7 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      font-size: 14px;
+      font-size: 13.5px;
       cursor: pointer;
       user-select: none;
     }
@@ -94,6 +96,7 @@
       accent-color: #2563eb;
       cursor: pointer;
       margin: 0;
+      flex-shrink: 0;
     }
     .dot {
       width: 11px;
@@ -122,6 +125,19 @@
       font-size: 14px;
       margin-bottom: 4px;
       color: #0f172a;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge-mobile {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
     }
     .popup-fh-list {
       margin-top: 8px;
@@ -420,7 +436,8 @@
         <label class="op-item" data-op-item="sfr"><input autocomplete="off" type="checkbox" value="sfr" /><span class="dot" style="background:#e2001a"></span><span class="op-label">SFR</span></label>
         <label class="op-item" data-op-item="bouygues"><input autocomplete="off" type="checkbox" value="bouygues" /><span class="dot" style="background:#009dcc"></span><span class="op-label">Bouygues Telecom</span></label>
         <label class="op-item" data-op-item="free"><input autocomplete="off" type="checkbox" value="free" /><span class="dot" style="background:#334155"></span><span class="op-label">Free Mobile</span></label>
-        <label class="op-item" data-op-item="autres"><input autocomplete="off" type="checkbox" value="autres" /><span class="dot" style="background:#ec4899"></span><span class="op-label">Autres (TDF, etc.)</span></label>
+        <label class="op-item" data-op-item="tdf"><input autocomplete="off" type="checkbox" value="tdf" /><span class="dot" style="background:#8b5cf6"></span><span class="op-label">TDF</span></label>
+        <label class="op-item" data-op-item="autres"><input autocomplete="off" type="checkbox" value="autres" /><span class="dot" style="background:#ec4899"></span><span class="op-label">Autres</span></label>
       </div>
 
       <label class="section-label" for="bandeSelect">Bande de fréquence</label>
@@ -459,6 +476,19 @@
           <option value="reu">La Réunion</option>
           <option value="may">Mayotte</option>
         </optgroup>
+      </select>
+
+      <span class="section-label">Filtres avancés</span>
+      <div class="filter-list">
+        <label class="op-item"><input autocomplete="off" type="checkbox" id="filterActiveOnly" /><span>Liens activés uniquement</span></label>
+        <label class="op-item"><input autocomplete="off" type="checkbox" id="filterResolvedOnly" checked /><span>Liens résolus uniquement</span></label>
+      </div>
+
+      <label class="section-label" for="mobileSiteSelect">Sites mobiles (2G/3G/4G/5G)</label>
+      <select id="mobileSiteSelect" autocomplete="off">
+        <option value="all">Tous les liens</option>
+        <option value="one">Au moins 1 extrémité sur site mobile</option>
+        <option value="both">Les 2 extrémités sur site mobile</option>
       </select>
 
       <div class="status-bar" id="statusBar"></div>
@@ -516,6 +546,7 @@
       sfr: "#e2001a",
       bouygues: "#009dcc",
       free: "#334155",
+      tdf: "#8b5cf6",
       autres: "#ec4899"
     };
 
@@ -645,6 +676,7 @@
       sfr: "SFR",
       bouygues: "BOUYGUES TELECOM",
       free: "FREE MOBILE",
+      tdf: "TDF",
       autres: "AUTRES"
     };
 
@@ -654,13 +686,15 @@
         sfr: "SFR",
         bouygues: "Bouygues Telecom",
         free: "Free Mobile",
-        autres: "Autres (TDF, etc.)"
+        tdf: "TDF",
+        autres: "Autres"
       },
       reu: {
         orange: "Orange",
         sfr: "SRR (SFR)",
         bouygues: null,
         free: "Telco OI (Free)",
+        tdf: "TDF",
         autres: "Zeop / Autres"
       },
       may: {
@@ -668,6 +702,7 @@
         sfr: "SRR (SFR)",
         bouygues: null,
         free: "Telco OI (Free)",
+        tdf: "TDF",
         autres: "Autres"
       },
       antilles_guyane: {
@@ -675,6 +710,7 @@
         sfr: "Outremer Telecom (SFR)",
         bouygues: null,
         free: "Free Caraïbe",
+        tdf: "TDF",
         autres: "Digicel / Dauphin / Autres"
       }
     };
@@ -716,10 +752,16 @@
     let currentArchive = "";
     let currentBand = "all";
     let currentRegion = "all";
+    let filterActiveOnly = false;
+    let filterResolvedOnly = true;
+    let mobileSiteFilter = "all";
 
     const archiveSelect = document.getElementById("archiveSelect");
     const bandeSelect = document.getElementById("bandeSelect");
     const regionSelect = document.getElementById("regionSelect");
+    const filterActiveOnlyCb = document.getElementById("filterActiveOnly");
+    const filterResolvedOnlyCb = document.getElementById("filterResolvedOnly");
+    const mobileSiteSelect = document.getElementById("mobileSiteSelect");
     const statusBar = document.getElementById("statusBar");
     const controlPanel = document.getElementById("controlPanel");
     const mobileToggle = document.getElementById("mobileToggle");
@@ -937,20 +979,15 @@
           </defs>
           ${yTicks}
           ${xTicks}
-          <!-- Zone de Fresnel F1 -->
           <path d="${fresnelArea}" fill="url(#fresnelGrad)" />
           <path d="${fresnelBotLine}" fill="none" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="3,3" />
-          <!-- Faisceau direct -->
           <line x1="${x0}" y1="${yOf(zBeamStart).toFixed(1)}" x2="${xEnd}" y2="${yOf(zBeamEnd).toFixed(1)}" stroke="#38bdf8" stroke-width="2" />
-          <!-- Relief topographique -->
           <path d="${terrainArea}" fill="url(#terrainGrad)" />
           <path d="M ${terrainLine}" fill="none" stroke="#34d399" stroke-width="1.6" />
-          <!-- Pylônes -->
           <line x1="${x0}" y1="${yOf(samples[0].z).toFixed(1)}" x2="${x0}" y2="${yOf(zBeamStart).toFixed(1)}" stroke="#f8fafc" stroke-width="2.4" />
           <circle cx="${x0}" cy="${yOf(zBeamStart).toFixed(1)}" r="2.8" fill="#38bdf8" />
           <line x1="${xEnd}" y1="${yOf(samples[n - 1].z).toFixed(1)}" x2="${xEnd}" y2="${yOf(zBeamEnd).toFixed(1)}" stroke="#f8fafc" stroke-width="2.4" />
           <circle cx="${xEnd}" cy="${yOf(zBeamEnd).toFixed(1)}" r="2.8" fill="#38bdf8" />
-          <!-- Point critique -->
           <line x1="${xc}" y1="${ycLos}" x2="${xc}" y2="${ycTer}" stroke="${critColor}" stroke-width="1.4" stroke-dasharray="2.5,2.5" />
           <circle cx="${xc}" cy="${ycTer}" r="6" fill="${critColor}" fill-opacity="0.25" />
           <circle cx="${xc}" cy="${ycTer}" r="3" fill="${critColor}" />
@@ -1010,17 +1047,18 @@
         </div>`
       ).join("");
 
+      const badgeMob = p.mob === 1 ? `<span class="badge-mobile">Site mobile</span>` : "";
       const cartoradioUrl = `https://www.cartoradio.fr/#/cartographie/all/lonlat/${coords[0]}/${coords[1]}`;
 
       return `
-        <div class="popup-title">Site Support #${p.sid} (${NOMS_OP[p.op] || p.op})</div>
+        <div class="popup-title"><span>Site Support #${p.sid} (${NOMS_OP[p.op] || p.op})</span>${badgeMob}</div>
         <div><b>Lieu :</b> ${p.adr}</div>
         <div><b>Station ANFR :</b> ${p.sta} | <b>Hauteur :</b> ${p.hs} m</div>
         <div><b>Implantation :</b> ${p.di} | <b>Modif :</b> ${p.dm}</div>
         <div><b>Mise en service :</b> ${p.ds}</div>
         <div class="popup-fh-list">
           <b>Faisceaux (${fhs.length}) <span style="font-weight:400;color:#64748b;font-size:11px;">(cliquer pour le profil)</span> :</b>
-          ${lignes || "<div>Aucun faisceau dans cette bande</div>"}
+          ${lignes || "<div>Aucun faisceau résolu dans cette bande</div>"}
         </div>
         <a href="${cartoradioUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;padding:6px 10px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:600;width:100%;box-sizing:border-box;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/><line x1="12" y1="14" x2="12" y2="22"/></svg>
@@ -1030,12 +1068,21 @@
     }
 
     function buildPopupLink(p) {
+      if (p.kind === "unmatched") {
+        return `
+          <div class="popup-title">Émetteur FH non résolu (${NOMS_OP[p.op] || p.op})</div>
+          <div><b>Fréquence :</b> ${p.f} GHz | <b>Azimut :</b> ${p.az}°</div>
+          <div><b>Hauteur antenne :</b> ${p.h}</div>
+          <div><b>Support :</b> #${p.s1} | <b>Mise en service :</b> ${p.ds1 || "N/C"}</div>
+        `;
+      }
       return `
         <div class="popup-title">Liaison FH (${NOMS_OP[p.op] || p.op})</div>
         <div><b>Fréquence :</b> ${p.f} GHz</div>
         <div><b>Distance :</b> ${p.d} km | <b>Azimut :</b> ${p.az}°</div>
         <div><b>Hauteurs antennes :</b> ${p.h}</div>
         <div><b>Supports :</b> #${p.s1} &harr; #${p.s2}</div>
+        <div><b>Mise en service :</b> ${p.ds1 || "N/C"} / ${p.ds2 || "N/C"}</div>
         <button type="button" class="btn-profil" data-open-profile="1">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           Profil altimétrique &amp; Fresnel
@@ -1043,19 +1090,49 @@
       `;
     }
 
+    function matchesLinkFilters(props) {
+      if (props.kind === "unmatched" && filterResolvedOnly) return false;
+
+      if (currentBand !== "all" && props.b !== currentBand) return false;
+
+      if (filterActiveOnly) {
+        const ok1 = props.ds1 && props.ds1 !== "N/C";
+        const ok2 = props.kind === "unmatched" ? true : (props.ds2 && props.ds2 !== "N/C");
+        if (!ok1 || !ok2) return false;
+      }
+
+      if (mobileSiteFilter !== "all") {
+        const m1 = Number(props.m1 || 0) === 1;
+        const m2 = Number(props.m2 || 0) === 1;
+        if (mobileSiteFilter === "one" && !(m1 || m2)) return false;
+        if (mobileSiteFilter === "both" && !(m1 && m2)) return false;
+      }
+
+      return true;
+    }
+
     function createGeoJsonLayer(geojson, op) {
       const color = COULEURS[op] || "#334155";
       const zs = getZoomStyle(map.getZoom());
 
-      const linkedSupportIds = new Set();
-      if (currentRegion !== "all" && Array.isArray(geojson.features)) {
+      // Pre-passe sur les liaisons retenues pour ne garder que les sites visibles pertinents
+      const visibleSupportIds = new Set();
+      const linkedRemoteIds = new Set();
+      const hasLineFilter = filterActiveOnly || mobileSiteFilter !== "all" || currentRegion !== "all";
+
+      if (Array.isArray(geojson.features)) {
         for (const feat of geojson.features) {
           const props = feat.properties;
-          if (!props || props.kind !== "link") continue;
-          if (currentBand !== "all" && props.b !== currentBand) continue;
-          if (featureInRegion(feat, currentRegion)) {
-            if (props.s1 != null) linkedSupportIds.add(String(props.s1));
-            if (props.s2 != null) linkedSupportIds.add(String(props.s2));
+          if (!props || (props.kind !== "link" && props.kind !== "unmatched")) continue;
+          if (!matchesLinkFilters(props)) continue;
+          if (currentRegion !== "all" && !featureInRegion(feat, currentRegion)) continue;
+
+          if (props.s1 != null) visibleSupportIds.add(String(props.s1));
+          if (props.s2 != null) visibleSupportIds.add(String(props.s2));
+
+          if (currentRegion !== "all") {
+            if (props.s1 != null) linkedRemoteIds.add(String(props.s1));
+            if (props.s2 != null) linkedRemoteIds.add(String(props.s2));
           }
         }
       }
@@ -1063,27 +1140,35 @@
       return L.geoJSON(geojson, {
         filter: (feature) => {
           const props = feature.properties;
-          if (currentBand !== "all") {
-            if (props.kind === "link" && props.b !== currentBand) return false;
-            if (props.kind === "site" && (!Array.isArray(props.bs) || !props.bs.includes(currentBand))) return false;
+          if (props.kind === "link" || props.kind === "unmatched") {
+            if (!matchesLinkFilters(props)) return false;
+            return currentRegion === "all" ? true : featureInRegion(feature, currentRegion);
           }
-          if (currentRegion === "all") {
-            feature._isRemoteEndpoint = false;
-            return true;
-          }
-          const inReg = featureInRegion(feature, currentRegion);
+
           if (props.kind === "site") {
-            const isLinkedOutside = !inReg && props.sid != null && linkedSupportIds.has(String(props.sid));
+            if (currentBand !== "all" && (!Array.isArray(props.bs) || !props.bs.includes(currentBand))) return false;
+            if (hasLineFilter && props.sid != null && !visibleSupportIds.has(String(props.sid))) return false;
+
+            if (currentRegion === "all") {
+              feature._isRemoteEndpoint = false;
+              return true;
+            }
+            const inReg = featureInRegion(feature, currentRegion);
+            const isLinkedOutside = !inReg && props.sid != null && linkedRemoteIds.has(String(props.sid));
             feature._isRemoteEndpoint = isLinkedOutside;
             return inReg || isLinkedOutside;
           }
-          return inReg;
+          return true;
         },
-        style: () => ({
-          color: color,
-          weight: zs.lineWeight,
-          opacity: zs.lineOpacity
-        }),
+        style: (feature) => {
+          const isUnmatched = feature.properties && feature.properties.kind === "unmatched";
+          return {
+            color: color,
+            weight: isUnmatched ? Math.max(0.8, zs.lineWeight * 0.7) : zs.lineWeight,
+            opacity: isUnmatched ? 0.55 : zs.lineOpacity,
+            dashArray: isUnmatched ? "4, 4" : null
+          };
+        },
         pointToLayer: (feature, latlng) => {
           const isRemote = Boolean(feature._isRemoteEndpoint);
           const marker = L.circleMarker(latlng, {
@@ -1201,7 +1286,7 @@
         statusBar.textContent = "";
       } catch (err) {
         if (opLoadTokens[op] === token) {
-          statusBar.textContent = `Erreur chargement ${NOMS_OP[op]}`;
+          statusBar.textContent = `Fichier ${NOMS_OP[op]} non disponible pour cette archive`;
         }
       }
     }
@@ -1224,6 +1309,21 @@
 
     archiveSelect.addEventListener("change", (e) => {
       currentArchive = e.target.value;
+      refreshActiveOperators();
+    });
+
+    filterActiveOnlyCb.addEventListener("change", (e) => {
+      filterActiveOnly = e.target.checked;
+      refreshActiveOperators();
+    });
+
+    filterResolvedOnlyCb.addEventListener("change", (e) => {
+      filterResolvedOnly = e.target.checked;
+      refreshActiveOperators();
+    });
+
+    mobileSiteSelect.addEventListener("change", (e) => {
+      mobileSiteFilter = e.target.value;
       refreshActiveOperators();
     });
 
@@ -1292,7 +1392,11 @@
             layer.setRadius(isRemote ? Math.max(1.8, zs.radius * 0.8) : zs.radius);
             layer.setStyle({ weight: isRemote ? Math.max(0.5, zs.pointWeight * 0.7) : zs.pointWeight });
           } else if (layer.setStyle) {
-            layer.setStyle({ weight: zs.lineWeight, opacity: zs.lineOpacity });
+            const isUnmatched = layer.feature && layer.feature.properties && layer.feature.properties.kind === "unmatched";
+            layer.setStyle({
+              weight: isUnmatched ? Math.max(0.8, zs.lineWeight * 0.7) : zs.lineWeight,
+              opacity: isUnmatched ? 0.55 : zs.lineOpacity
+            });
           }
         });
       });
@@ -1315,12 +1419,18 @@
     function resetControlsToDefault() {
       if (bandeSelect) bandeSelect.value = "all";
       if (regionSelect) regionSelect.value = "all";
+      if (mobileSiteSelect) mobileSiteSelect.value = "all";
+      if (filterActiveOnlyCb) filterActiveOnlyCb.checked = false;
+      if (filterResolvedOnlyCb) filterResolvedOnlyCb.checked = true;
       currentBand = "all";
       currentRegion = "all";
+      filterActiveOnly = false;
+      filterResolvedOnly = true;
+      mobileSiteFilter = "all";
       if (typeof updateRegionBoundary === "function") {
         updateRegionBoundary("all");
       }
-      document.querySelectorAll('#controlPanel input[type="checkbox"]').forEach((cb) => {
+      document.querySelectorAll('.op-list input[type="checkbox"]').forEach((cb) => {
         cb.checked = false;
       });
       updateOperatorLabels("all");
