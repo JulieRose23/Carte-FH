@@ -516,8 +516,8 @@
           <label for="filterNewMonthSelect">Nouveautés du mois</label>
           <select id="filterNewMonthSelect" autocomplete="off">
             <option value="all">Tous</option>
-            <option value="yes">Oui (implantés/modifiés ce mois)</option>
-            <option value="no">Non (anciens uniquement)</option>
+            <option value="yes">Oui (nouveaux liens ce mois)</option>
+            <option value="no">Non (déjà présents avant)</option>
           </select>
         </div>
       </div>
@@ -1130,7 +1130,43 @@
       `;
     }
 
-    // Verifie si une date JJ/MM/AAAA correspond au mois de l'archive (AAAA-MM)
+    // Clé unique d'une liaison pour comparer deux archives mensuelles
+    function getLinkSignature(props) {
+      if (props.kind === "unmatched") {
+        return `unmatched_${props.s1}_${props.f}_${props.az}`;
+      }
+      const a = Math.min(Number(props.s1 || 0), Number(props.s2 || 0));
+      const b = Math.max(Number(props.s1 || 0), Number(props.s2 || 0));
+      return `link_${a}_${b}_${props.f}`;
+    }
+
+    // Charge l'archive précédente pour isoler les vraies nouvelles liaisons
+    async function getPreviousArchiveSignatures(op) {
+      const opts = Array.from(archiveSelect.options).map(o => o.value);
+      const curIdx = opts.indexOf(currentArchive);
+      if (curIdx === -1 || curIdx + 1 >= opts.length) return null;
+
+      const prevArchive = opts[curIdx + 1];
+      const prevKey = `${prevArchive}_${op}`;
+      try {
+        if (!layersCache[prevKey]) {
+          const resp = await fetch(`data/${prevArchive}/fh_${op}.geojson`);
+          if (!resp.ok) return null;
+          storeInLayersCache(prevKey, await resp.json());
+        }
+        const sigs = new Set();
+        for (const ft of (layersCache[prevKey].features || [])) {
+          const p = ft.properties;
+          if (p && (p.kind === "link" || p.kind === "unmatched")) {
+            sigs.add(getLinkSignature(p));
+          }
+        }
+        return sigs;
+      } catch (e) {
+        return null;
+      }
+    }
+
     function dateMatchesArchiveMonth(dateStr, archiveId) {
       if (!dateStr || dateStr === "N/C" || !archiveId) return false;
       const parts = String(dateStr).trim().split("/");
@@ -1139,22 +1175,25 @@
       return ym === archiveId;
     }
 
-    function isNewThisMonth(props, siteDateLookup) {
-      // 1. Si les dates sont directement sur la liaison
-      const directDates = [props.di1, props.di2, props.dm1, props.dm2];
+    function isNewThisMonth(props, siteDateLookup, prevSigs) {
+      // Méthode exacte : liaison absente de l'archive du mois précédent
+      if (prevSigs instanceof Set) {
+        return !prevSigs.has(getLinkSignature(props));
+      }
+      // Repli si première archive : date d'implantation (di) dans le mois de l'archive
+      const directDates = [props.di1, props.di2];
       if (directDates.some(d => dateMatchesArchiveMonth(d, currentArchive))) return true;
 
-      // 2. Sinon on verifie les dates d'implantation/modification des supports d'extremite
       if (siteDateLookup) {
         const s1Dates = siteDateLookup.get(String(props.s1));
         const s2Dates = siteDateLookup.get(String(props.s2));
-        if (s1Dates && s1Dates.some(d => dateMatchesArchiveMonth(d, currentArchive))) return true;
-        if (s2Dates && s2Dates.some(d => dateMatchesArchiveMonth(d, currentArchive))) return true;
+        if (s1Dates && dateMatchesArchiveMonth(s1Dates[0], currentArchive)) return true;
+        if (s2Dates && dateMatchesArchiveMonth(s2Dates[0], currentArchive)) return true;
       }
       return false;
     }
 
-    function matchesLinkFilters(props, siteDateLookup) {
+    function matchesLinkFilters(props, siteDateLookup, prevSigs) {
       // 1. Liens resolus ("all" | "yes" | "no")
       const isResolved = props.kind === "link";
       if (filterResolvedMode === "yes" && !isResolved) return false;
@@ -1174,7 +1213,7 @@
 
       // 4. Nouveautes du mois ("all" | "yes" | "no")
       if (filterNewMonthMode !== "all") {
-        const isNew = isNewThisMonth(props, siteDateLookup);
+        const isNew = isNewThisMonth(props, siteDateLookup, prevSigs);
         if (filterNewMonthMode === "yes" && !isNew) return false;
         if (filterNewMonthMode === "no" && isNew) return false;
       }
@@ -1190,11 +1229,11 @@
       return true;
     }
 
-    function createGeoJsonLayer(geojson, op) {
+    function createGeoJsonLayer(geojson, op, prevSigs = null) {
       const color = COULEURS[op] || "#334155";
       const zs = getZoomStyle(map.getZoom());
 
-      // Index des dates di/dm par site pour le filtre "Nouveautes du mois"
+      // Index des dates di/dm par site (repli si aucune archive precedente)
       const siteDateLookup = new Map();
       if (Array.isArray(geojson.features)) {
         for (const feat of geojson.features) {
@@ -1219,7 +1258,7 @@
         for (const feat of geojson.features) {
           const props = feat.properties;
           if (!props || (props.kind !== "link" && props.kind !== "unmatched")) continue;
-          if (!matchesLinkFilters(props, siteDateLookup)) continue;
+          if (!matchesLinkFilters(props, siteDateLookup, prevSigs)) continue;
           if (currentRegion !== "all" && !featureInRegion(feat, currentRegion)) continue;
 
           if (props.s1 != null) visibleSupportIds.add(String(props.s1));
@@ -1236,7 +1275,7 @@
         filter: (feature) => {
           const props = feature.properties;
           if (props.kind === "link" || props.kind === "unmatched") {
-            if (!matchesLinkFilters(props, siteDateLookup)) return false;
+            if (!matchesLinkFilters(props, siteDateLookup, prevSigs)) return false;
             return currentRegion === "all" ? true : featureInRegion(feature, currentRegion);
           }
 
@@ -1330,7 +1369,7 @@
     }
 
     const opLoadTokens = {};
-    const MAX_CACHE_ENTRIES = 12;
+    const MAX_CACHE_ENTRIES = 16;
 
     function storeInLayersCache(key, data) {
       if (layersCache[key]) delete layersCache[key];
@@ -1368,13 +1407,20 @@
         }
         if (opLoadTokens[op] !== token) return;
 
+        let prevSigs = null;
+        if (filterNewMonthMode !== "all") {
+          statusBar.textContent = `Comparaison ${NOMS_OP[op]} avec le mois précédent...`;
+          prevSigs = await getPreviousArchiveSignatures(op);
+          if (opLoadTokens[op] !== token) return;
+        }
+
         if (activeLayers[op]) {
           if (activeLayers[op].clearLayers) activeLayers[op].clearLayers();
           map.removeLayer(activeLayers[op]);
           delete activeLayers[op];
         }
 
-        const layer = createGeoJsonLayer(layersCache[cacheKey], op);
+        const layer = createGeoJsonLayer(layersCache[cacheKey], op, prevSigs);
         if (opLoadTokens[op] !== token) return;
         layer.addTo(map);
         activeLayers[op] = layer;
