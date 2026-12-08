@@ -155,6 +155,15 @@
       background: #dbeafe;
       color: #1d4ed8;
     }
+    .badge-removed {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #fee2e2;
+      color: #b91c1c;
+    }
     .popup-fh-list {
       margin-top: 8px;
       padding-top: 6px;
@@ -513,11 +522,12 @@
           </select>
         </div>
         <div class="filter-cell" style="grid-column: span 2;">
-          <label for="filterNewMonthSelect">Nouveautés du mois</label>
+          <label for="filterNewMonthSelect">Évolutions du mois</label>
           <select id="filterNewMonthSelect" autocomplete="off">
             <option value="all">Tous</option>
-            <option value="yes">Oui (nouveaux liens ce mois)</option>
-            <option value="no">Non (déjà présents avant)</option>
+            <option value="yes">Nouveautés (ajouts du mois)</option>
+            <option value="removed">Suppressions du mois</option>
+            <option value="no">Inchangés (déjà présents avant)</option>
           </select>
         </div>
       </div>
@@ -792,7 +802,7 @@
     let currentRegion = "all";
     let filterActiveMode = "all";    // "all" | "yes" | "no"
     let filterResolvedMode = "yes";  // "all" | "yes" | "no"
-    let filterNewMonthMode = "all";  // "all" | "yes" | "no"
+    let filterNewMonthMode = "all";  // "all" | "yes" | "removed" | "no"
     let mobileSiteFilter = "all";    // "all" | "one" | "both"
 
     const archiveSelect = document.getElementById("archiveSelect");
@@ -1078,8 +1088,12 @@
     // =========================================================================
     // INFOBULLES & COUCHES GEOJSON
     // =========================================================================
-    function buildPopupSite(p, coords) {
-      const fhs = (p.fhs || []).filter(f => currentBand === "all" || f.b === currentBand);
+    function buildPopupSite(p, coords, visiblePeerIds, isRemovedMode = false) {
+      const fhs = (p.fhs || []).filter(f => {
+        if (currentBand !== "all" && f.b !== currentBand) return false;
+        if (visiblePeerIds && !visiblePeerIds.has(String(f.to))) return false;
+        return true;
+      });
       const lignes = fhs.map((f, idx) =>
         `<div class="popup-fh-row" data-fh-idx="${idx}" title="Afficher le profil altimétrique">
           <span>${f.az}° &rarr; #${f.to}</span>
@@ -1088,17 +1102,18 @@
       ).join("");
 
       const badgeMob = p.mob === 1 ? `<span class="badge-mobile">Site mobile</span>` : "";
+      const badgeRem = isRemovedMode ? `<span class="badge-removed">Supprimé ce mois</span>` : "";
       const cartoradioUrl = `https://www.cartoradio.fr/#/cartographie/all/lonlat/${coords[0]}/${coords[1]}`;
 
       return `
-        <div class="popup-title"><span>Site Support #${p.sid} (${NOMS_OP[p.op] || p.op})</span>${badgeMob}</div>
+        <div class="popup-title"><span>Site Support #${p.sid} (${NOMS_OP[p.op] || p.op})</span>${badgeMob}${badgeRem}</div>
         <div><b>Lieu :</b> ${p.adr}</div>
         <div><b>Station ANFR :</b> ${p.sta} | <b>Hauteur :</b> ${p.hs} m</div>
         <div><b>Implantation :</b> ${p.di} | <b>Modif :</b> ${p.dm}</div>
         <div><b>Mise en service :</b> ${p.ds}</div>
         <div class="popup-fh-list">
           <b>Faisceaux (${fhs.length}) <span style="font-weight:400;color:#64748b;font-size:11px;">(cliquer pour le profil)</span> :</b>
-          ${lignes || "<div>Aucun faisceau résolu dans cette bande</div>"}
+          ${lignes || "<div>Aucun faisceau affiché avec ces filtres</div>"}
         </div>
         <a href="${cartoradioUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;padding:6px 10px;background:#0f172a;color:#ffffff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:600;width:100%;box-sizing:border-box;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/><line x1="12" y1="14" x2="12" y2="22"/></svg>
@@ -1107,17 +1122,18 @@
       `;
     }
 
-    function buildPopupLink(p) {
+    function buildPopupLink(p, isRemovedMode = false) {
+      const badgeRem = isRemovedMode ? `<span class="badge-removed">Supprimé ce mois</span>` : "";
       if (p.kind === "unmatched") {
         return `
-          <div class="popup-title">Émetteur FH non résolu (${NOMS_OP[p.op] || p.op})</div>
+          <div class="popup-title"><span>Émetteur FH non résolu (${NOMS_OP[p.op] || p.op})</span>${badgeRem}</div>
           <div><b>Fréquence :</b> ${p.f} GHz | <b>Azimut :</b> ${p.az}°</div>
           <div><b>Hauteur antenne :</b> ${p.h}</div>
           <div><b>Support :</b> #${p.s1} | <b>Mise en service :</b> ${p.ds1 || "N/C"}</div>
         `;
       }
       return `
-        <div class="popup-title">Liaison FH (${NOMS_OP[p.op] || p.op})</div>
+        <div class="popup-title"><span>Liaison FH (${NOMS_OP[p.op] || p.op})</span>${badgeRem}</div>
         <div><b>Fréquence :</b> ${p.f} GHz</div>
         <div><b>Distance :</b> ${p.d} km | <b>Azimut :</b> ${p.az}°</div>
         <div><b>Hauteurs antennes :</b> ${p.h}</div>
@@ -1130,18 +1146,29 @@
       `;
     }
 
-    // Clé unique d'une liaison pour comparer deux archives mensuelles
+    // Clé unique d'une liaison par paire de supports et bande de fréquence (insensible aux arrondis)
     function getLinkSignature(props) {
       if (props.kind === "unmatched") {
-        return `unmatched_${props.s1}_${props.f}_${props.az}`;
+        return `unmatched_${props.s1}_${props.b}_${Math.round(Number(props.az || 0) / 5)}`;
       }
       const a = Math.min(Number(props.s1 || 0), Number(props.s2 || 0));
       const b = Math.max(Number(props.s1 || 0), Number(props.s2 || 0));
-      return `link_${a}_${b}_${props.f}`;
+      return `link_${a}_${b}_${props.b}`;
     }
 
-    // Charge l'archive précédente pour isoler les vraies nouvelles liaisons
-    async function getPreviousArchiveSignatures(op) {
+    function extractSignaturesSet(geojson) {
+      const sigs = new Set();
+      for (const ft of (geojson.features || [])) {
+        const p = ft.properties;
+        if (p && (p.kind === "link" || p.kind === "unmatched")) {
+          sigs.add(getLinkSignature(p));
+        }
+      }
+      return sigs;
+    }
+
+    // Charge l'archive précédente (GeoJSON complet + ensemble de signatures)
+    async function getPreviousArchiveData(op) {
       const opts = Array.from(archiveSelect.options).map(o => o.value);
       const curIdx = opts.indexOf(currentArchive);
       if (curIdx === -1 || curIdx + 1 >= opts.length) return null;
@@ -1154,14 +1181,10 @@
           if (!resp.ok) return null;
           storeInLayersCache(prevKey, await resp.json());
         }
-        const sigs = new Set();
-        for (const ft of (layersCache[prevKey].features || [])) {
-          const p = ft.properties;
-          if (p && (p.kind === "link" || p.kind === "unmatched")) {
-            sigs.add(getLinkSignature(p));
-          }
-        }
-        return sigs;
+        return {
+          geojson: layersCache[prevKey],
+          sigs: extractSignaturesSet(layersCache[prevKey])
+        };
       } catch (e) {
         return null;
       }
@@ -1175,10 +1198,10 @@
       return ym === archiveId;
     }
 
-    function isNewThisMonth(props, siteDateLookup, prevSigs) {
+    function isNewThisMonth(props, siteDateLookup, compSigs) {
       // Méthode exacte : liaison absente de l'archive du mois précédent
-      if (prevSigs instanceof Set) {
-        return !prevSigs.has(getLinkSignature(props));
+      if (compSigs instanceof Set) {
+        return !compSigs.has(getLinkSignature(props));
       }
       // Repli si première archive : date d'implantation (di) dans le mois de l'archive
       const directDates = [props.di1, props.di2];
@@ -1193,7 +1216,7 @@
       return false;
     }
 
-    function matchesLinkFilters(props, siteDateLookup, prevSigs) {
+    function matchesLinkFilters(props, siteDateLookup, compSigs) {
       // 1. Liens resolus ("all" | "yes" | "no")
       const isResolved = props.kind === "link";
       if (filterResolvedMode === "yes" && !isResolved) return false;
@@ -1211,9 +1234,13 @@
         if (filterActiveMode === "no" && isActive) return false;
       }
 
-      // 4. Nouveautes du mois ("all" | "yes" | "no")
-      if (filterNewMonthMode !== "all") {
-        const isNew = isNewThisMonth(props, siteDateLookup, prevSigs);
+      // 4. Evolutions du mois ("all" | "yes" | "removed" | "no")
+      if (filterNewMonthMode === "removed") {
+        // En mode "removed", geojson est celui du mois precedent et compSigs est celui du mois courant
+        if (!(compSigs instanceof Set)) return false;
+        if (compSigs.has(getLinkSignature(props))) return false;
+      } else if (filterNewMonthMode !== "all") {
+        const isNew = isNewThisMonth(props, siteDateLookup, compSigs);
         if (filterNewMonthMode === "yes" && !isNew) return false;
         if (filterNewMonthMode === "no" && isNew) return false;
       }
@@ -1229,7 +1256,7 @@
       return true;
     }
 
-    function createGeoJsonLayer(geojson, op, prevSigs = null) {
+    function createGeoJsonLayer(geojson, op, compSigs = null, isRemovedMode = false) {
       const color = COULEURS[op] || "#334155";
       const zs = getZoomStyle(map.getZoom());
 
@@ -1244,9 +1271,10 @@
         }
       }
 
-      // Pre-passe sur les liaisons retenues pour ne garder que les sites pertinents
+      // Pre-passe sur les liaisons retenues pour ne garder que les sites et voisins pertinents
       const visibleSupportIds = new Set();
       const linkedRemoteIds = new Set();
+      const visiblePeersBySite = new Map();
       const hasLineFilter =
         filterActiveMode !== "all" ||
         filterResolvedMode !== "yes" ||
@@ -1258,11 +1286,19 @@
         for (const feat of geojson.features) {
           const props = feat.properties;
           if (!props || (props.kind !== "link" && props.kind !== "unmatched")) continue;
-          if (!matchesLinkFilters(props, siteDateLookup, prevSigs)) continue;
+          if (!matchesLinkFilters(props, siteDateLookup, compSigs)) continue;
           if (currentRegion !== "all" && !featureInRegion(feat, currentRegion)) continue;
 
           if (props.s1 != null) visibleSupportIds.add(String(props.s1));
           if (props.s2 != null) visibleSupportIds.add(String(props.s2));
+
+          if (props.s1 != null && props.s2 != null) {
+            const s1 = String(props.s1), s2 = String(props.s2);
+            if (!visiblePeersBySite.has(s1)) visiblePeersBySite.set(s1, new Set());
+            if (!visiblePeersBySite.has(s2)) visiblePeersBySite.set(s2, new Set());
+            visiblePeersBySite.get(s1).add(s2);
+            visiblePeersBySite.get(s2).add(s1);
+          }
 
           if (currentRegion !== "all") {
             if (props.s1 != null) linkedRemoteIds.add(String(props.s1));
@@ -1275,7 +1311,7 @@
         filter: (feature) => {
           const props = feature.properties;
           if (props.kind === "link" || props.kind === "unmatched") {
-            if (!matchesLinkFilters(props, siteDateLookup, prevSigs)) return false;
+            if (!matchesLinkFilters(props, siteDateLookup, compSigs)) return false;
             return currentRegion === "all" ? true : featureInRegion(feature, currentRegion);
           }
 
@@ -1296,11 +1332,12 @@
         },
         style: (feature) => {
           const isUnmatched = feature.properties && feature.properties.kind === "unmatched";
+          const dashed = isUnmatched || isRemovedMode;
           return {
             color: color,
             weight: isUnmatched ? Math.max(0.8, zs.lineWeight * 0.7) : zs.lineWeight,
-            opacity: isUnmatched ? 0.55 : zs.lineOpacity,
-            dashArray: isUnmatched ? "4, 4" : null
+            opacity: isRemovedMode ? 0.72 : (isUnmatched ? 0.55 : zs.lineOpacity),
+            dashArray: dashed ? "5, 5" : null
           };
         },
         pointToLayer: (feature, latlng) => {
@@ -1308,9 +1345,9 @@
           const marker = L.circleMarker(latlng, {
             radius: isRemote ? Math.max(1.8, zs.radius * 0.8) : zs.radius,
             fillColor: color,
-            color: "#ffffff",
+            color: isRemovedMode ? "#fee2e2" : "#ffffff",
             weight: isRemote ? Math.max(0.5, zs.pointWeight * 0.7) : zs.pointWeight,
-            fillOpacity: isRemote ? 0.50 : 0.92
+            fillOpacity: isRemote ? 0.50 : (isRemovedMode ? 0.75 : 0.92)
           });
           marker._isRemoteEndpoint = isRemote;
           return marker;
@@ -1319,7 +1356,10 @@
           layer.on("click", (e) => {
             if (e && e.originalEvent) L.DomEvent.stopPropagation(e);
             const p = feature.properties;
-            let html = p.kind === "site" ? buildPopupSite(p, feature.geometry.coordinates) : buildPopupLink(p);
+            const peerSet = hasLineFilter ? visiblePeersBySite.get(String(p.sid)) : null;
+            let html = p.kind === "site"
+              ? buildPopupSite(p, feature.geometry.coordinates, peerSet, isRemovedMode)
+              : buildPopupLink(p, isRemovedMode);
             if (feature._isRemoteEndpoint) {
               html = `<div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:4px;">&rarr; Site correspondant (hors r&eacute;gion)</div>` + html;
             }
@@ -1337,7 +1377,11 @@
                 if (btn) btn.addEventListener("click", () => openLinkProfile(feature));
               }, 0);
             } else if (p.kind === "site") {
-              const fhs = (p.fhs || []).filter(f => currentBand === "all" || f.b === currentBand);
+              const fhs = (p.fhs || []).filter(f => {
+                if (currentBand !== "all" && f.b !== currentBand) return false;
+                if (peerSet && !peerSet.has(String(f.to))) return false;
+                return true;
+              });
               const trouverLiaison = (fh) => (geojson.features || []).find(ft =>
                 ft.properties &&
                 ft.properties.kind === "link" &&
@@ -1407,11 +1451,26 @@
         }
         if (opLoadTokens[op] !== token) return;
 
-        let prevSigs = null;
+        let sourceGeoJson = layersCache[cacheKey];
+        let compSigs = null;
+        let isRemovedMode = false;
+
         if (filterNewMonthMode !== "all") {
           statusBar.textContent = `Comparaison ${NOMS_OP[op]} avec le mois précédent...`;
-          prevSigs = await getPreviousArchiveSignatures(op);
+          const prevData = await getPreviousArchiveData(op);
           if (opLoadTokens[op] !== token) return;
+
+          if (filterNewMonthMode === "removed") {
+            if (!prevData) {
+              statusBar.textContent = `Pas d'archive antérieure pour calculer les suppressions (${NOMS_OP[op]})`;
+              return;
+            }
+            sourceGeoJson = prevData.geojson;
+            compSigs = extractSignaturesSet(layersCache[cacheKey]);
+            isRemovedMode = true;
+          } else {
+            compSigs = prevData ? prevData.sigs : null;
+          }
         }
 
         if (activeLayers[op]) {
@@ -1420,7 +1479,7 @@
           delete activeLayers[op];
         }
 
-        const layer = createGeoJsonLayer(layersCache[cacheKey], op, prevSigs);
+        const layer = createGeoJsonLayer(sourceGeoJson, op, compSigs, isRemovedMode);
         if (opLoadTokens[op] !== token) return;
         layer.addTo(map);
         activeLayers[op] = layer;
@@ -1530,6 +1589,7 @@
     // Adaptation dynamique de la taille des points et liens au niveau de zoom
     map.on("zoomend", () => {
       const zs = getZoomStyle(map.getZoom());
+      const isRemovedMode = filterNewMonthMode === "removed";
       Object.values(activeLayers).forEach((group) => {
         if (!group || !group.eachLayer) return;
         group.eachLayer((layer) => {
@@ -1541,7 +1601,7 @@
             const isUnmatched = layer.feature && layer.feature.properties && layer.feature.properties.kind === "unmatched";
             layer.setStyle({
               weight: isUnmatched ? Math.max(0.8, zs.lineWeight * 0.7) : zs.lineWeight,
-              opacity: isUnmatched ? 0.55 : zs.lineOpacity
+              opacity: isRemovedMode ? 0.72 : (isUnmatched ? 0.55 : zs.lineOpacity)
             });
           }
         });
