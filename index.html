@@ -29,7 +29,7 @@
       border-radius: 12px;
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.16);
       padding: 16px 18px;
-      width: 280px;
+      width: 285px;
       max-height: calc(100vh - 28px);
       overflow-y: auto;
       color: #1e293b;
@@ -69,7 +69,7 @@
     }
     select {
       width: 100%;
-      padding: 8px 10px;
+      padding: 7px 10px;
       border-radius: 8px;
       border: 1px solid #cbd5e1;
       background: #fff;
@@ -77,7 +77,7 @@
       color: #1e293b;
       outline: none;
     }
-    .op-list, .filter-list {
+    .op-list {
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -104,6 +104,22 @@
       border-radius: 50%;
       display: inline-block;
       flex-shrink: 0;
+    }
+    .filter-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .filter-cell label {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+      margin-bottom: 3px;
+    }
+    .filter-cell select {
+      padding: 6px 8px;
+      font-size: 12.5px;
     }
     .status-bar {
       margin-top: 10px;
@@ -479,9 +495,31 @@
       </select>
 
       <span class="section-label">Filtres avancés</span>
-      <div class="filter-list">
-        <label class="op-item"><input autocomplete="off" type="checkbox" id="filterActiveOnly" /><span>Liens activés uniquement</span></label>
-        <label class="op-item"><input autocomplete="off" type="checkbox" id="filterResolvedOnly" checked /><span>Liens résolus uniquement</span></label>
+      <div class="filter-grid">
+        <div class="filter-cell">
+          <label for="filterActiveSelect">Liens activés</label>
+          <select id="filterActiveSelect" autocomplete="off">
+            <option value="all">Tous</option>
+            <option value="yes">Oui</option>
+            <option value="no">Non</option>
+          </select>
+        </div>
+        <div class="filter-cell">
+          <label for="filterResolvedSelect">Liens résolus</label>
+          <select id="filterResolvedSelect" autocomplete="off">
+            <option value="yes" selected>Oui</option>
+            <option value="no">Non</option>
+            <option value="all">Tous</option>
+          </select>
+        </div>
+        <div class="filter-cell" style="grid-column: span 2;">
+          <label for="filterNewMonthSelect">Nouveautés du mois</label>
+          <select id="filterNewMonthSelect" autocomplete="off">
+            <option value="all">Tous</option>
+            <option value="yes">Oui (implantés/modifiés ce mois)</option>
+            <option value="no">Non (anciens uniquement)</option>
+          </select>
+        </div>
       </div>
 
       <label class="section-label" for="mobileSiteSelect">Sites mobiles (2G/3G/4G/5G)</label>
@@ -752,15 +790,17 @@
     let currentArchive = "";
     let currentBand = "all";
     let currentRegion = "all";
-    let filterActiveOnly = false;
-    let filterResolvedOnly = true;
-    let mobileSiteFilter = "all";
+    let filterActiveMode = "all";    // "all" | "yes" | "no"
+    let filterResolvedMode = "yes";  // "all" | "yes" | "no"
+    let filterNewMonthMode = "all";  // "all" | "yes" | "no"
+    let mobileSiteFilter = "all";    // "all" | "one" | "both"
 
     const archiveSelect = document.getElementById("archiveSelect");
     const bandeSelect = document.getElementById("bandeSelect");
     const regionSelect = document.getElementById("regionSelect");
-    const filterActiveOnlyCb = document.getElementById("filterActiveOnly");
-    const filterResolvedOnlyCb = document.getElementById("filterResolvedOnly");
+    const filterActiveSelect = document.getElementById("filterActiveSelect");
+    const filterResolvedSelect = document.getElementById("filterResolvedSelect");
+    const filterNewMonthSelect = document.getElementById("filterNewMonthSelect");
     const mobileSiteSelect = document.getElementById("mobileSiteSelect");
     const statusBar = document.getElementById("statusBar");
     const controlPanel = document.getElementById("controlPanel");
@@ -1090,17 +1130,56 @@
       `;
     }
 
-    function matchesLinkFilters(props) {
-      if (props.kind === "unmatched" && filterResolvedOnly) return false;
+    // Verifie si une date JJ/MM/AAAA correspond au mois de l'archive (AAAA-MM)
+    function dateMatchesArchiveMonth(dateStr, archiveId) {
+      if (!dateStr || dateStr === "N/C" || !archiveId) return false;
+      const parts = String(dateStr).trim().split("/");
+      if (parts.length !== 3) return false;
+      const ym = `${parts[2]}-${parts[1].padStart(2, "0")}`;
+      return ym === archiveId;
+    }
 
+    function isNewThisMonth(props, siteDateLookup) {
+      // 1. Si les dates sont directement sur la liaison
+      const directDates = [props.di1, props.di2, props.dm1, props.dm2];
+      if (directDates.some(d => dateMatchesArchiveMonth(d, currentArchive))) return true;
+
+      // 2. Sinon on verifie les dates d'implantation/modification des supports d'extremite
+      if (siteDateLookup) {
+        const s1Dates = siteDateLookup.get(String(props.s1));
+        const s2Dates = siteDateLookup.get(String(props.s2));
+        if (s1Dates && s1Dates.some(d => dateMatchesArchiveMonth(d, currentArchive))) return true;
+        if (s2Dates && s2Dates.some(d => dateMatchesArchiveMonth(d, currentArchive))) return true;
+      }
+      return false;
+    }
+
+    function matchesLinkFilters(props, siteDateLookup) {
+      // 1. Liens resolus ("all" | "yes" | "no")
+      const isResolved = props.kind === "link";
+      if (filterResolvedMode === "yes" && !isResolved) return false;
+      if (filterResolvedMode === "no" && isResolved) return false;
+
+      // 2. Bande de frequence
       if (currentBand !== "all" && props.b !== currentBand) return false;
 
-      if (filterActiveOnly) {
-        const ok1 = props.ds1 && props.ds1 !== "N/C";
-        const ok2 = props.kind === "unmatched" ? true : (props.ds2 && props.ds2 !== "N/C");
-        if (!ok1 || !ok2) return false;
+      // 3. Liens actives ("all" | "yes" | "no")
+      if (filterActiveMode !== "all") {
+        const ok1 = Boolean(props.ds1 && props.ds1 !== "N/C");
+        const ok2 = props.kind === "unmatched" ? true : Boolean(props.ds2 && props.ds2 !== "N/C");
+        const isActive = ok1 && ok2;
+        if (filterActiveMode === "yes" && !isActive) return false;
+        if (filterActiveMode === "no" && isActive) return false;
       }
 
+      // 4. Nouveautes du mois ("all" | "yes" | "no")
+      if (filterNewMonthMode !== "all") {
+        const isNew = isNewThisMonth(props, siteDateLookup);
+        if (filterNewMonthMode === "yes" && !isNew) return false;
+        if (filterNewMonthMode === "no" && isNew) return false;
+      }
+
+      // 5. Sites mobiles ("all" | "one" | "both")
       if (mobileSiteFilter !== "all") {
         const m1 = Number(props.m1 || 0) === 1;
         const m2 = Number(props.m2 || 0) === 1;
@@ -1115,16 +1194,32 @@
       const color = COULEURS[op] || "#334155";
       const zs = getZoomStyle(map.getZoom());
 
-      // Pre-passe sur les liaisons retenues pour ne garder que les sites visibles pertinents
+      // Index des dates di/dm par site pour le filtre "Nouveautes du mois"
+      const siteDateLookup = new Map();
+      if (Array.isArray(geojson.features)) {
+        for (const feat of geojson.features) {
+          const props = feat.properties;
+          if (props && props.kind === "site" && props.sid != null) {
+            siteDateLookup.set(String(props.sid), [props.di, props.dm]);
+          }
+        }
+      }
+
+      // Pre-passe sur les liaisons retenues pour ne garder que les sites pertinents
       const visibleSupportIds = new Set();
       const linkedRemoteIds = new Set();
-      const hasLineFilter = filterActiveOnly || mobileSiteFilter !== "all" || currentRegion !== "all";
+      const hasLineFilter =
+        filterActiveMode !== "all" ||
+        filterResolvedMode !== "yes" ||
+        filterNewMonthMode !== "all" ||
+        mobileSiteFilter !== "all" ||
+        currentRegion !== "all";
 
       if (Array.isArray(geojson.features)) {
         for (const feat of geojson.features) {
           const props = feat.properties;
           if (!props || (props.kind !== "link" && props.kind !== "unmatched")) continue;
-          if (!matchesLinkFilters(props)) continue;
+          if (!matchesLinkFilters(props, siteDateLookup)) continue;
           if (currentRegion !== "all" && !featureInRegion(feat, currentRegion)) continue;
 
           if (props.s1 != null) visibleSupportIds.add(String(props.s1));
@@ -1141,7 +1236,7 @@
         filter: (feature) => {
           const props = feature.properties;
           if (props.kind === "link" || props.kind === "unmatched") {
-            if (!matchesLinkFilters(props)) return false;
+            if (!matchesLinkFilters(props, siteDateLookup)) return false;
             return currentRegion === "all" ? true : featureInRegion(feature, currentRegion);
           }
 
@@ -1312,13 +1407,18 @@
       refreshActiveOperators();
     });
 
-    filterActiveOnlyCb.addEventListener("change", (e) => {
-      filterActiveOnly = e.target.checked;
+    filterActiveSelect.addEventListener("change", (e) => {
+      filterActiveMode = e.target.value;
       refreshActiveOperators();
     });
 
-    filterResolvedOnlyCb.addEventListener("change", (e) => {
-      filterResolvedOnly = e.target.checked;
+    filterResolvedSelect.addEventListener("change", (e) => {
+      filterResolvedMode = e.target.value;
+      refreshActiveOperators();
+    });
+
+    filterNewMonthSelect.addEventListener("change", (e) => {
+      filterNewMonthMode = e.target.value;
       refreshActiveOperators();
     });
 
@@ -1419,13 +1519,15 @@
     function resetControlsToDefault() {
       if (bandeSelect) bandeSelect.value = "all";
       if (regionSelect) regionSelect.value = "all";
+      if (filterActiveSelect) filterActiveSelect.value = "all";
+      if (filterResolvedSelect) filterResolvedSelect.value = "yes";
+      if (filterNewMonthSelect) filterNewMonthSelect.value = "all";
       if (mobileSiteSelect) mobileSiteSelect.value = "all";
-      if (filterActiveOnlyCb) filterActiveOnlyCb.checked = false;
-      if (filterResolvedOnlyCb) filterResolvedOnlyCb.checked = true;
       currentBand = "all";
       currentRegion = "all";
-      filterActiveOnly = false;
-      filterResolvedOnly = true;
+      filterActiveMode = "all";
+      filterResolvedMode = "yes";
+      filterNewMonthMode = "all";
       mobileSiteFilter = "all";
       if (typeof updateRegionBoundary === "function") {
         updateRegionBoundary("all");
